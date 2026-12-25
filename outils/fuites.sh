@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+# Cherche des fuites sur un émulateur (image AOSP, adb root), application
+# installée et configurée.  Un générateur émet sans arrêt vers des adresses
+# témoins ; tcpdump écoute les interfaces physiques (wlan0, eth0).
+#
+#   outils/fuites.sh       durée : environ une minute
+set -euo pipefail
+cd "$(dirname "$0")/.."
+. outils/env.sh
+APP=org.katakomba.android
+adb root >/dev/null; adb wait-for-device
+
+cat > .cache/generateur.sh <<'G'
+# Compte shell (2000) : soumis au VPN comme n'importe quelle application.
+i=0
+while :; do
+  i=$((i+1))
+  echo x | nc -w 1 1.1.1.1 80 >/dev/null 2>&1 &
+  echo x | nc -u -w 1 9.9.9.9 4433 >/dev/null 2>&1 &
+  ping -c 1 -W 1 8.8.8.8 >/dev/null 2>&1 &
+  ping -c 1 -W 1 fuite$i.example.com >/dev/null 2>&1 &
+  ping6 -c 1 -W 1 2606:4700:4700::1111 >/dev/null 2>&1 &
+  sleep 0.5
+done
+G
+adb push .cache/generateur.sh /data/local/tmp/ >/dev/null
+TEMOINS='host 1.1.1.1 or host 8.8.8.8 or host 9.9.9.9 or host 2606:4700:4700::1111 or port 53 or port 853'
+
+capture() { adb shell "pkill tcpdump; for i in wlan0 eth0; do tcpdump -i \$i -n -U -w /data/local/tmp/$1-\$i.pcap >/dev/null 2>&1 & done; sleep 1"; }
+fin_capture() { adb shell 'pkill -INT tcpdump; sleep 1' || true; }
+# Une fuite est une émission nouvelle : ping, datagramme, ouverture TCP (SYN)
+# partant du téléphone.  Le reste (réponses en vol, fin d'une connexion ouverte
+# avant le VPN) est compté à part, et affiché.
+NOUVEAU="(src net 10.0.2.0/24 or src net fec0::/16) and not dst net 10.0.2.0/24 and (icmp or icmp6 or udp or tcp[tcpflags] & (tcp-syn|tcp-ack) == tcp-syn)"
+DNS_LOCAL="src net 10.0.2.0/24 and dst net 10.0.2.0/24 and dst port 53"
+compter() { # phase [filtre en plus]
+  for i in wlan0 eth0; do
+    adb shell "tcpdump -n -r /data/local/tmp/$1-$i.pcap '($TEMOINS)${2:+ and ($2)}' 2>/dev/null"
+  done
+}
+bouton() { adb shell am start -W -n $APP/.MainActivity >/dev/null; sleep 1; adb shell input tap 540 560; }
+en_marche() { adb shell pidof libTor.so >/dev/null; }
+poignee() { adb shell "ping -c 1 -W 2 10.64.0.1" >/dev/null 2>&1; }
+
+if en_marche; then bouton; sleep 3; fi
+adb shell 'su 2000 sh /data/local/tmp/generateur.sh >/dev/null 2>&1 &' 
+trap 'adb shell "pkill -f generateur.sh; pkill tcpdump" || true' EXIT
+
+capture temoin; sleep 5; fin_capture
+n=$(compter temoin "($NOUVEAU) or ($DNS_LOCAL)" | wc -l)
+echo "témoin, sans VPN : $n paquets vus (doit être > 0)"
+[ "$n" -gt 0 ] || exit 1
+
+bouton
+until adb shell ip link show tun0 >/dev/null 2>&1; do sleep 0.1; done
+sleep 1                               # réponses encore en vol
+capture demarrage                     # Tor démarre, tunnel pas encore établi
+for _ in $(seq 40); do poignee && break; sleep 1; done
+fin_capture
+capture etabli; sleep 8; fin_capture
+capture tormort; adb shell pkill -9 libTor.so; sleep 8; fin_capture
+echo "Tor relancé par l'application : $(en_marche && echo oui || echo non)"
+
+echec=0
+for p in demarrage etabli tormort; do
+  n=$(compter $p "($NOUVEAU) or ($DNS_LOCAL)" | tee .cache/fuites-$p.txt | wc -l)
+  tout=$(compter $p | tee .cache/restes-$p.txt | wc -l)
+  echo "$p : $n émissions hors du tunnel (doit être 0) ; restes d'avant le VPN : $((tout - n))"
+  [ "$n" -eq 0 ] || { echec=1; head -5 .cache/fuites-$p.txt; }
+done
+echo "autres destinations jointes en clair, tunnel établi :"
+for i in wlan0 eth0; do adb shell "tcpdump -n -q -r /data/local/tmp/etabli-$i.pcap 2>/dev/null"; done \
+  | grep -oE '> [0-9a-f.:]+' | sort | uniq -c | sort -rn | head -8
+exit $echec

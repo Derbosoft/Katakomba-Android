@@ -1,0 +1,14 @@
+.gradle/
+.cache/
+build/
+local.properties
+pont/target/
+# Binaires produits par outils/natif.sh
+app/src/main/jniLibs/
+# Clés, configurations VPN, clé de signature : jamais dans le dépôt
+*.conf
+*.jks
+*.keystore
+# Outils personnels
+.idea/
+.claude/

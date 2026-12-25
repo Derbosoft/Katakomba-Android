@@ -1,0 +1,3 @@
+[submodule "katakomba"]
+	path = katakomba
+	url = https://github.com/Derbosoft/Katakomba.git

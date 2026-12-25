@@ -1,0 +1,23 @@
+<resources>
+    <string name="app">Katakomba</string>
+    <string name="notification">Tout le trafic passe par Tor, puis par le VPN</string>
+    <string name="arrete">Déconnecté</string>
+    <string name="tor">Démarrage de Tor</string>
+    <string name="poignee">Ouverture du tunnel</string>
+    <string name="connecte">Connecté</string>
+    <string name="muet">Tunnel muet</string>
+    <string name="sans_reseau">Pas de réseau</string>
+    <string name="detail_arrete">Le trafic n\'est pas protégé</string>
+    <string name="detail_tor">%1$d %% · trafic bloqué en attendant</string>
+    <string name="detail_connecte">Reçu %1$s · envoyé %2$s</string>
+    <string name="detail_bloque">Trafic bloqué jusqu\'au retour</string>
+    <string name="connecter">Connecter</string>
+    <string name="deconnecter">Déconnecter</string>
+    <string name="serveur">Serveur</string>
+    <string name="aucun_serveur">Aucun (.conf WireGuard)</string>
+    <string name="importer">Importer</string>
+    <string name="permanent">Réglages « VPN permanent »</string>
+    <string name="journal">Journal</string>
+    <string name="refuse">Fichier refusé</string>
+    <string name="au_prochain">Nouveau serveur pris à la prochaine connexion.</string>
+</resources>
