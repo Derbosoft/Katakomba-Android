@@ -11,7 +11,7 @@ import java.io.File
  * dans un dossier privé : sur 127.0.0.1, toute application du téléphone
  * pourrait s'en servir.
  */
-class ProcessusTor(private val natifs: File, dossier: File) {
+class ProcessusTor(private val natifs: File, private val dossier: File) {
     private val donnees = File(dossier, "tor")
     private val controle = File(donnees, "controle")
     private val temoin = File(donnees, "control_auth_cookie")
@@ -19,7 +19,7 @@ class ProcessusTor(private val natifs: File, dossier: File) {
     private var processus: Process? = null
 
     /** `avancement` et `fin` sont appelés depuis le fil qui lit Tor. */
-    fun lancer(avancement: (Int) -> Unit, fin: (Int) -> Unit) {
+    fun lancer(options: List<String>, avancement: (Int) -> Unit, fin: (Int) -> Unit) {
         donnees.mkdirs()
         Os.chmod(donnees.path, 448)   // 0700, exigé par Tor pour ses sockets
         val torrc = File(donnees, "torrc")
@@ -37,7 +37,7 @@ class ProcessusTor(private val natifs: File, dossier: File) {
             Schedulers KISTLite
             Log notice stdout
             __OwningControllerProcess ${myPid()}
-            """.trimIndent() + "\n"
+            """.trimIndent() + "\n" + options.joinToString("") { "$it\n" }
         )
         val vide = File(donnees, "torrc-defaults").apply { writeText("") }
         val p = ProcessBuilder(
@@ -49,7 +49,7 @@ class ProcessusTor(private val natifs: File, dossier: File) {
                 p.inputStream.bufferedReader().forEachLine { ligne ->
                     val n = BOOTSTRAP.find(ligne)?.groupValues?.get(1)?.toInt()
                     if (n != null) avancement(n)
-                    else if ("[warn]" in ligne || "[err]" in ligne) {
+                    else if (("[warn]" in ligne || "[err]" in ligne) && ATTENDU !in ligne) {
                         Etat.noter("Tor : " + ligne.substringAfter("] ").take(200))
                     }
                 }
@@ -78,10 +78,32 @@ class ProcessusTor(private val natifs: File, dossier: File) {
 
     fun arreter() {
         processus?.destroy()
+        processus?.waitFor()        // il verrouille son dossier de données
         processus = null
     }
 
-    private companion object {
-        val BOOTSTRAP = Regex("""Bootstrapped (\d{1,3})%""")
+    /** La base des pays, extraite de l'APK ; null si elle manque. */
+    fun geoip(ouvrir: () -> java.io.InputStream): String? = try {
+        val f = File(dossier, "geoip-$VERSION_GEOIP")
+        if (!f.exists()) {
+            val neuf = File(dossier, "geoip.neuf")
+            ouvrir().use { e -> neuf.outputStream().use { e.copyTo(it) } }
+            neuf.renameTo(f)
+        }
+        f.path
+    } catch (_: java.io.IOException) {
+        null
+    }
+
+    companion object {
+        /** Oublie relais d'entrée et annuaire ; Tor doit être arrêté. */
+        fun oublier(dossier: File) { File(dossier, "tor").deleteRecursively() }
+
+        /** À changer avec TOR_VERSION (outils/natif.sh). */
+        private const val VERSION_GEOIP = "16.0.4"
+        /** Les serveurs VPN sont joints par IP : aucun nom n'est résolu, ni
+         *  hors de Tor ni ailleurs.  Avertissement sans objet. */
+        private const val ATTENDU = "is giving Tor only an IP address"
+        private val BOOTSTRAP = Regex("""Bootstrapped (\d{1,3})%""")
     }
 }

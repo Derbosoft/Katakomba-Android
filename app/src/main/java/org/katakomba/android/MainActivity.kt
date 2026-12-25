@@ -1,145 +1,212 @@
 package org.katakomba.android
 
 import android.Manifest
-import android.app.Activity
-import android.app.AlertDialog
-import android.content.Intent
+import android.net.Uri
 import android.net.VpnService
 import android.os.Build
 import android.os.Bundle
-import android.provider.Settings
-import android.text.format.Formatter
-import android.widget.Button
-import android.widget.ScrollView
-import android.widget.TextView
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import org.katakomba.android.ui.Accueil
+import org.katakomba.android.ui.Carte
+import org.katakomba.android.ui.Discret
+import org.katakomba.android.ui.Fond
+import org.katakomba.android.ui.Icone
+import org.katakomba.android.ui.Journal
+import org.katakomba.android.ui.ListeServeurs
+import org.katakomba.android.ui.PaysExclus
+import org.katakomba.android.ui.Reglages
+import org.katakomba.android.ui.Relief
+import org.katakomba.android.ui.Rouge
+import org.katakomba.android.ui.Scanner
+import org.katakomba.android.ui.Theme
+import org.katakomba.android.ui.Violet
 
-class MainActivity : Activity() {
-    private lateinit var etat: TextView
-    private lateinit var detail: TextView
-    private lateinit var bouton: Button
-    private lateinit var serveur: TextView
-    private lateinit var journal: TextView
-    private lateinit var defilement: ScrollView
+private enum class Ecran(val icone: Int, val titre: Int) {
+    ACCUEIL(R.drawable.s_shield, R.string.connexion),
+    SERVEURS(R.drawable.s_public, R.string.serveurs),
+    REGLAGES(R.drawable.s_settings, R.string.reglages),
+    SCANNER(0, 0), PAYS(0, 0), JOURNAL(0, 0),
+}
+
+class MainActivity : ComponentActivity() {
+    private var ecran by mutableStateOf(Ecran.ACCUEIL)
+    /** Motifs d'un import refusé, ou null. */
+    private var refus by mutableStateOf<List<String>?>(null)
+
+    private val accord = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        if (it.resultCode == RESULT_OK) TunnelService.demarrer(this)
+    }
+    private val notifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) { autoriser() }
+    private val fichiers = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments(), ::importer)
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        val sombre = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+        enableEdgeToEdge(sombre, sombre)
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.principal)
-        etat = findViewById(R.id.etat)
-        detail = findViewById(R.id.detail)
-        bouton = findViewById(R.id.bouton)
-        serveur = findViewById(R.id.serveur)
-        journal = findViewById(R.id.journal)
-        defilement = findViewById(R.id.defilement)
-        bouton.setOnClickListener { basculer() }
-        findViewById<Button>(R.id.importer).setOnClickListener { choisir() }
-        findViewById<Button>(R.id.permanent).setOnClickListener {
-            startActivity(Intent(Settings.ACTION_VPN_SETTINGS))
-        }
-        if (Build.VERSION.SDK_INT >= 33) {
-            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 0)
-        }
+        savedInstanceState?.getString("ecran")?.let { ecran = Ecran.valueOf(it) }
+        setContent { Theme { Application() } }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString("ecran", ecran.name)
     }
 
     override fun onStart() {
         super.onStart()
-        Etat.ecouteur = ::afficher
-        afficher()
+        Etat.regarde = true
+        TunnelService.rafraichir(this)
     }
 
     override fun onStop() {
-        Etat.ecouteur = null
+        Etat.regarde = false
         super.onStop()
     }
 
+    // ── Connexion ────────────────────────────────────────────────────────────
+
     private fun basculer() {
-        if (Etat.phase != Phase.ARRETE) return TunnelService.arreter(this)
-        if (Reglages.lire(this) == null) return choisir()
-        val accord = VpnService.prepare(this)
-        if (accord != null) startActivityForResult(accord, ACCORD)
-        else TunnelService.demarrer(this)
+        if (Etat.vue.value.phase != Phase.ARRETE) return TunnelService.arreter(this)
+        // Demandée ici, quand elle a un sens ; refusée, on se connecte quand même.
+        if (Build.VERSION.SDK_INT >= 33 && !demandee()) {
+            notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            autoriser()
+        }
     }
 
-    private fun choisir() {
-        val i = Intent(Intent.ACTION_OPEN_DOCUMENT)
-            .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
-        startActivityForResult(i, FICHIER)
+    private fun demandee(): Boolean {
+        val p = getSharedPreferences("relance", MODE_PRIVATE)
+        return p.getBoolean("notifications", false)
+            .also { p.edit().putBoolean("notifications", true).apply() }
     }
 
-    @Deprecated("Deprecated in Java")
-    override fun onActivityResult(demande: Int, resultat: Int, donnees: Intent?) {
-        super.onActivityResult(demande, resultat, donnees)
-        if (resultat != RESULT_OK) return
-        if (demande == ACCORD) TunnelService.demarrer(this)
-        if (demande == FICHIER) donnees?.data?.let { importer(it) }
+    private fun autoriser() {
+        val demande = VpnService.prepare(this)
+        if (demande != null) accord.launch(demande) else TunnelService.demarrer(this)
     }
 
-    private fun importer(uri: android.net.Uri) {
+    // ── Import ───────────────────────────────────────────────────────────────
+
+    private fun choisirFichiers() = fichiers.launch(arrayOf("*/*"))
+
+    private fun importer(uris: List<Uri>) {
+        val motifs = mutableListOf<String>()
+        var ajoutes = 0
+        for (uri in uris) essayer(motifs) { Importation.fichier(this, uri); ajoutes++ }
+        conclure(ajoutes, motifs)
+    }
+
+    private fun qrLu(texte: String) {
+        val motifs = mutableListOf<String>()
+        var ajoutes = 0
+        essayer(motifs) { Serveurs.ajouter(this, texte, null); ajoutes++ }
+        conclure(ajoutes, motifs)
+    }
+
+    private fun essayer(motifs: MutableList<String>, action: () -> Unit) {
         try {
-            val octets = contentResolver.openInputStream(uri)!!.use { f ->
-                // Un octet de plus que permis : ConfWg refuse alors le fichier.
-                val tampon = ByteArray(ConfWg.TAILLE_MAX + 1)
-                var n = 0
-                while (n < tampon.size) {
-                    val k = f.read(tampon, n, tampon.size - n)
-                    if (k < 0) break
-                    n += k
-                }
-                tampon.copyOf(n)
-            }
-            Reglages.enregistrer(this, String(octets, Charsets.UTF_8))
-            if (Etat.phase != Phase.ARRETE) Etat.noter(getString(R.string.au_prochain))
+            action()
+        } catch (e: ConfRefusee) {
+            // Une seule phrase si ce n'est pas du tout un fichier WireGuard.
+            motifs += if (e.motifs.any { "privatekey absent" in it }) listOf(getString(R.string.pas_wireguard)) else e.motifs
         } catch (e: Exception) {
-            val motif = if (e is ConfRefusee) e.motifs.joinToString("\n") else e.toString()
-            AlertDialog.Builder(this).setTitle(R.string.refuse).setMessage(motif)
-                .setPositiveButton(android.R.string.ok, null).show()
+            motifs += e.toString()
         }
-        afficher()
     }
 
-    private fun afficher() {
-        val phase = Etat.phase
-        etat.setText(
-            when (phase) {
-                Phase.ARRETE -> R.string.arrete
-                Phase.TOR -> R.string.tor
-                Phase.POIGNEE -> R.string.poignee
-                Phase.CONNECTE -> R.string.connecte
-                Phase.MUET -> R.string.muet
-                Phase.SANS_RESEAU -> R.string.sans_reseau
+    private fun conclure(ajoutes: Int, motifs: List<String>) {
+        if (motifs.isNotEmpty()) refus = motifs.distinct()
+        if (ecran == Ecran.SCANNER || ajoutes > 0) {
+            // Premier serveur : retour au bouton de connexion.
+            ecran = if (Serveurs.liste.value.size <= 1) Ecran.ACCUEIL else Ecran.SERVEURS
+        }
+    }
+
+    // ── Écran ────────────────────────────────────────────────────────────────
+
+    @Composable
+    private fun Application() {
+        val vue by Etat.vue.collectAsState()
+        val liste by Serveurs.liste.collectAsState()
+        val choisi by Serveurs.choisi.collectAsState()
+        val options by Options.courantes.collectAsState()
+        val courant = liste.find { it.id == choisi } ?: liste.firstOrNull()
+        refus?.let { Refus(it) }
+        when (ecran) {
+            Ecran.SCANNER -> {
+                BackHandler { ecran = Ecran.ACCUEIL }
+                return Scanner(::qrLu, ::choisirFichiers) { ecran = Ecran.ACCUEIL }
             }
-        )
-        etat.setTextColor(
-            getColor(
-                when (phase) {
-                    Phase.CONNECTE -> R.color.vert
-                    Phase.ARRETE -> R.color.texte
-                    else -> R.color.orange
-                }
-            )
-        )
-        detail.text = when (phase) {
-            Phase.ARRETE -> getString(R.string.detail_arrete)
-            Phase.TOR -> getString(R.string.detail_tor, Etat.bootstrap)
-            Phase.CONNECTE -> getString(
-                R.string.detail_connecte,
-                Formatter.formatShortFileSize(this, Etat.recus),
-                Formatter.formatShortFileSize(this, Etat.emis),
-            )
-            else -> getString(R.string.detail_bloque)
+            Ecran.PAYS -> return Plein { PaysExclus(options) { ecran = Ecran.REGLAGES } }
+            Ecran.JOURNAL -> return Plein { Journal { ecran = Ecran.REGLAGES } }
+            else -> {}
         }
-        bouton.setText(if (phase == Phase.ARRETE) R.string.connecter else R.string.deconnecter)
-        val conf = Reglages.lire(this)
-        serveur.text = if (conf == null) getString(R.string.aucun_serveur)
-        else "${conf.emballage} · ${conf.serveur}"
-        val texte = Etat.journal()
-        if (journal.text.toString() != texte) {
-            journal.text = texte
-            defilement.post { defilement.fullScroll(ScrollView.FOCUS_DOWN) }
+        BackHandler(ecran != Ecran.ACCUEIL) { ecran = Ecran.ACCUEIL }
+        Scaffold(
+            containerColor = Fond,
+            bottomBar = {
+                NavigationBar(containerColor = Carte) {
+                    for (e in Ecran.entries.take(3)) NavigationBarItem(
+                        e == ecran, { ecran = e },
+                        icon = { Icone(e.icone, if (e == ecran) Violet else Discret) },
+                        label = { Text(stringResource(e.titre)) },
+                        colors = NavigationBarItemDefaults.colors(
+                            indicatorColor = Relief, selectedTextColor = Violet, unselectedTextColor = Discret,
+                        ),
+                    )
+                }
+            },
+        ) { marges ->
+            Box(Modifier.padding(marges)) {
+                when (ecran) {
+                    Ecran.SERVEURS -> ListeServeurs(vue, liste, courant, { ecran = Ecran.SCANNER }, ::choisirFichiers)
+                    Ecran.REGLAGES -> Reglages(vue, options, { ecran = Ecran.PAYS }) { ecran = Ecran.JOURNAL }
+                    else -> Accueil(
+                        vue, liste.find { it.id == vue.serveur } ?: courant, ::basculer,
+                        { TunnelService.nouveauCircuit(this@MainActivity) }, { ecran = Ecran.SERVEURS },
+                        { ecran = Ecran.SCANNER }, ::choisirFichiers,
+                    )
+                }
+            }
         }
     }
 
-    private companion object {
-        const val ACCORD = 1
-        const val FICHIER = 2
-    }
+    @Composable
+    private fun Plein(contenu: @Composable () -> Unit) =
+        Box(Modifier.fillMaxSize().background(Fond).safeDrawingPadding()) { contenu() }
+
+    @Composable
+    private fun Refus(motifs: List<String>) = AlertDialog(
+        { refus = null },
+        confirmButton = { TextButton({ refus = null }) { Text(stringResource(android.R.string.ok)) } },
+        icon = { Icone(R.drawable.s_warning, Rouge) },
+        title = { Text(stringResource(R.string.refuse)) },
+        text = { Text(motifs.take(4).joinToString("\n"), color = Discret) },
+        containerColor = Carte,
+    )
 }

@@ -9,6 +9,7 @@ cd "$(dirname "$0")/.."
 . outils/env.sh
 APP=org.katakomba.android
 adb root >/dev/null; adb wait-for-device
+mkdir -p .cache
 
 cat > .cache/generateur.sh <<'G'
 # Compte shell (2000) : soumis au VPN comme n'importe quelle application.
@@ -23,8 +24,13 @@ while :; do
   sleep 0.5
 done
 G
-adb push .cache/generateur.sh /data/local/tmp/ >/dev/null
-TEMOINS='host 1.1.1.1 or host 8.8.8.8 or host 9.9.9.9 or host 2606:4700:4700::1111 or port 53 or port 853'
+# Pour les bascules : une fuite de quelques ms passerait entre deux salves.
+# Un datagramme par ms, d'un programme compilé (voir debit.c).
+"$ANDROID_NDK_ROOT"/toolchains/llvm/prebuilt/linux-x86_64/bin/x86_64-linux-android26-clang \
+  -O1 -static -o .cache/debit outils/debit.c
+adb push .cache/generateur.sh .cache/debit /data/local/tmp/ >/dev/null
+adb shell chmod 755 /data/local/tmp/debit
+TEMOINS='host 1.1.1.1 or host 8.8.4.4 or host 8.8.8.8 or host 9.9.9.9 or host 2606:4700:4700::1111 or port 53 or port 853'
 
 capture() { adb shell "pkill tcpdump; for i in wlan0 eth0; do tcpdump -i \$i -n -U -w /data/local/tmp/$1-\$i.pcap >/dev/null 2>&1 & done; sleep 1"; }
 fin_capture() { adb shell 'pkill -INT tcpdump; sleep 1' || true; }
@@ -38,13 +44,22 @@ compter() { # phase [filtre en plus]
     adb shell "tcpdump -n -r /data/local/tmp/$1-$i.pcap '($TEMOINS)${2:+ and ($2)}' 2>/dev/null"
   done
 }
-bouton() { adb shell am start -W -n $APP/.MainActivity >/dev/null; sleep 1; adb shell input tap 540 560; }
+toucher() { # expression sur le texte ou la description
+  local p
+  adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1
+  p=$(adb shell cat /sdcard/u.xml | tr '>' '\n' | grep -E "(text|content-desc)=\"($1)\"" | sed -n "${2:-1}p" \
+    | grep -oP 'bounds="\[\K\d+,\d+\]\[\d+,\d+' | tr '][,' '   ' | awk '{print int(($1+$3)/2), int(($2+$4)/2)}')
+  [ -n "$p" ] || { echo "introuvable à l'écran : $1" >&2; return 1; }
+  adb shell input tap $p
+}
+bouton() { adb shell am start -W -n $APP/.MainActivity >/dev/null; sleep 1; toucher 'Home|Connexion'; sleep 1
+  toucher 'Connect|Connecter|Disconnect|Déconnecter'; }
 en_marche() { adb shell pidof libTor.so >/dev/null; }
 poignee() { adb shell "ping -c 1 -W 2 10.64.0.1" >/dev/null 2>&1; }
 
 if en_marche; then bouton; sleep 3; fi
 adb shell 'su 2000 sh /data/local/tmp/generateur.sh >/dev/null 2>&1 &' 
-trap 'adb shell "pkill -f generateur.sh; pkill tcpdump" || true' EXIT
+trap 'adb shell "pkill -f generateur.sh; pkill debit; pkill tcpdump" || true' EXIT
 
 capture temoin; sleep 5; fin_capture
 n=$(compter temoin "($NOUVEAU) or ($DNS_LOCAL)" | wc -l)
@@ -58,11 +73,20 @@ capture demarrage                     # Tor démarre, tunnel pas encore établi
 for _ in $(seq 40); do poignee && break; sleep 1; done
 fin_capture
 capture etabli; sleep 8; fin_capture
+# Changement de serveur, aller et retour, entre deux serveurs de même adresse.
+# D'une adresse à l'autre, Android découvre 15 ms sauf « blocage total ».
+toucher 'Servers|Serveurs'; sleep 1
+capture bascule
+adb shell 'su 2000 /data/local/tmp/debit 60 >/dev/null 2>&1 &'
+for _ in 1 2 3; do toucher 'se-got-wg-001'; sleep 1; toucher 'Onion'; sleep 1; done
+adb shell pkill debit || true
+for _ in $(seq 20); do poignee && break; sleep 1; done
+fin_capture
 capture tormort; adb shell pkill -9 libTor.so; sleep 8; fin_capture
 echo "Tor relancé par l'application : $(en_marche && echo oui || echo non)"
 
 echec=0
-for p in demarrage etabli tormort; do
+for p in demarrage etabli bascule tormort; do
   n=$(compter $p "($NOUVEAU) or ($DNS_LOCAL)" | tee .cache/fuites-$p.txt | wc -l)
   tout=$(compter $p | tee .cache/restes-$p.txt | wc -l)
   echo "$p : $n émissions hors du tunnel (doit être 0) ; restes d'avant le VPN : $((tout - n))"

@@ -95,4 +95,13 @@ class ConfWgTest {
     @Test fun lesClesNePassentPasDansLeTexte() {
         assertFalse(cle(1) in ConfWg.lire(conf()).toString())
     }
+
+    /** Rouvrir le tun laisse passer des paquets : seulement s'il le faut. */
+    @Test fun memeTunEntreServeursDUnCompte() {
+        val c = ConfWg.lire(conf())
+        assertTrue(c.memeTun(ConfWg.lire(conf(endpoint = "146.70.1.2:51820"))))
+        assertFalse(c.memeTun(ConfWg.lire(conf(adresse = "10.2.0.3/32"))))
+        assertFalse(c.memeTun(ConfWg.lire(conf(dns = "10.2.0.9"))))
+        assertFalse(c.memeTun(ConfWg.lire(conf(interfaceEnPlus = "MTU = 1380"))))
+    }
 }

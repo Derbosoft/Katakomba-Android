@@ -28,6 +28,9 @@ data class ConfWg(
     /** Jamais les clés, même par accident dans un journal. */
     override fun toString() = "ConfWg($emballage, $serveur)"
 
+    /** Un même tun peut servir aux deux serveurs, sans être rouvert. */
+    fun memeTun(autre: ConfWg) = adresse == autre.adresse && dns == autre.dns && mtu == autre.mtu
+
     /** Options du pont (voir katakomba/pont/src/main.rs). */
     fun optionsPont(): List<String> = buildList {
         add("--emballage"); add(emballage)
@@ -39,14 +42,14 @@ data class ConfWg(
     }
 
     /** Réglages de wireguard-go : le pair est joint par le pont local. */
-    fun reglagesWg(portPont: Int, portWg: Int): String = buildString {
+    fun reglagesWg(portPont: Int, portWg: Int, maintien: Int = 25): String = buildString {
         append("private_key=${hexa(clePrivee)}\n")
         append("listen_port=$portWg\n")
         append("replace_peers=true\n")
         append("public_key=${hexa(clePublique)}\n")
         clePartagee?.let { append("preshared_key=${hexa(it)}\n") }
         append("endpoint=127.0.0.1:$portPont\n")
-        append("persistent_keepalive_interval=25\n")
+        append("persistent_keepalive_interval=$maintien\n")
         append("allowed_ip=0.0.0.0/0\n")
     }
 

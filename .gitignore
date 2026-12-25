@@ -5,6 +5,7 @@ local.properties
 pont/target/
 # Binaires produits par outils/natif.sh
 app/src/main/jniLibs/
+app/src/main/assets/geoip
 # Clés, configurations VPN, clé de signature : jamais dans le dépôt
 *.conf
 *.jks

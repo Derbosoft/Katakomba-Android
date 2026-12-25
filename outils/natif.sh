@@ -27,6 +27,9 @@ archive=".cache/tor-expert-bundle-android-$arch-$TOR_VERSION.tar.gz"
   "https://archive.torproject.org/tor-package-archive/torbrowser/$TOR_VERSION/${archive#.cache/}"
 echo "$somme  $archive" | sha256sum -c --quiet
 tar xzOf "$archive" tor/libTor.so > "$sortie/libTor.so"
+# Pays des relais, pour exclure des pays de sortie.
+mkdir -p app/src/main/assets
+tar xzOf "$archive" data/geoip > app/src/main/assets/geoip
 
 llvm="$ANDROID_NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64/bin"
 export PATH="$llvm:$PATH"

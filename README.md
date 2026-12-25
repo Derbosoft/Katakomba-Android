@@ -1,4 +1,4 @@
-# Katakomba pour Android — prototype 0.1
+# Katakomba pour Android — prototype 0.2
 
 Tout le trafic du téléphone passe par WireGuard **à travers Tor**, comme
 [Katakomba](https://github.com/Derbosoft/Katakomba) sous Linux, sans root.
@@ -7,19 +7,30 @@ Tout le trafic du téléphone passe par WireGuard **à travers Tor**, comme
 applications ─► tun ─► wireguard-go ─UDP─► pont (Rust) ─► Tor ─► serveur VPN ─► Internet
 ```
 
-Prototype : un seul serveur, un bouton marche/arrêt. Il sert à répondre à une
-question : la batterie et les changements de réseau restent-ils supportables ?
+![Écrans de l'application](captures/ecrans.png)
+
+- **Serveurs** : autant que voulu, importés d'un fichier `.conf`, d'un QR code
+  filmé ou d'une image de QR code.
+- **Serveur de secours** : passe au suivant après 45 s sans réponse.
+- **Circuit Tor** : latence affichée, changement d'un appui, ou automatique si
+  elle dépasse un seuil.
+- **Réglages** : démarrage avec le téléphone, alerte de coupure, accès au réseau
+  local, batterie ou anonymat, pays de sortie évités.
+- Tuile dans les réglages rapides ; français et anglais.
+
+Reste un prototype : jamais essayé sur un vrai téléphone.
 
 | Pièce | Origine |
 |---|---|
 | Pont WireGuard → Tor | `pont/` de Katakomba, inchangé (sous-module `katakomba/`), OpenSSL lié dans le binaire |
 | Tor | binaire Android officiel du Tor Project, somme SHA-256 figée |
 | WireGuard | `wireguard-go` officiel (`com.wireguard.android:tunnel`) |
-| Service, écran | `app/`, Kotlin, sans autre dépendance |
+| Service, écrans | `app/`, Kotlin et Jetpack Compose |
+| QR codes | CameraX et ZXing, sur le téléphone, sans service Google |
 
 ## Construire
 
-Outils attendus sous `~/Android` (voir `outils/env.sh`) : JDK 21, SDK 36,
+Outils attendus sous `~/Android` (voir `outils/env.sh`) : JDK 21, SDK 37.2,
 NDK 29, Rust 1.100.1 avec les cibles `aarch64-linux-android` et
 `x86_64-linux-android`.
 
@@ -27,8 +38,8 @@ NDK 29, Rust 1.100.1 avec les cibles `aarch64-linux-android` et
 git submodule update --init
 outils/natif.sh arm64-v8a            # téléphones
 outils/natif.sh x86_64               # émulateur
-. outils/env.sh && ./gradlew testDebugUnitTest lintDebug assembleDebug
-adb install -r app/build/outputs/apk/debug/app-debug.apk
+. outils/env.sh && ./gradlew testDebugUnitTest lintDebug assembleRelease
+adb install -r app/build/outputs/apk/release/app-release.apk
 ```
 
 ## Fichiers `.conf` acceptés
@@ -49,6 +60,12 @@ avec les commentaires `# Katakomba-…`. En plus : une adresse `.onion` comme
   permanent » + « Bloquer les connexions sans VPN » protège : à activer. Même
   avec lui, Android laisse sortir des requêtes DNS (mesuré sous Android 16),
   mais ni TCP, ni ping, ni IPv6.
+- Changer pour un serveur **d'une autre adresse** (autre fournisseur ou autre
+  clé), ou activer « Réseau local », oblige à rouvrir le tunnel. Android laisse
+  alors passer le trafic en clair pendant 15 ms environ (83 paquets sur 26 000,
+  6 changements). Avec « blocage total » : aucun. Entre serveurs de même adresse
+  le tunnel n'est pas rouvert : aucun non plus. Le serveur de secours automatique
+  ne rouvre jamais le tunnel sans le blocage total.
 - Une connexion ouverte avant l'appui sur « Connecter » peut finir hors du
   tunnel.
 
@@ -57,7 +74,7 @@ avec les commentaires `# Katakomba-…`. En plus : une adresse `.onion` comme
 ```bash
 emulator -avd katakomba &
 outils/banc/serveur.sh /un/dossier/prive   # faux fournisseur derrière un .onion
-outils/fuites.sh                           # capture sur les interfaces physiques
+outils/fuites.sh                           # deux serveurs de même adresse : Onion et se-got-wg-001 ; capture sur les interfaces physiques
 outils/reseaux.sh 2                        # Wi-Fi ↔ mobile, mode avion
 ```
 
@@ -66,6 +83,11 @@ d'un vrai fournisseur : un service `.onion` compte six relais au lieu de trois.
 
 ## Limites connues
 
-- Clé WireGuard dans le dossier privé de l'application, non chiffrée en plus.
-- Pas de bascule entre serveurs, de comptes gérés ni de mesure du circuit.
+- Jamais lancé sur un vrai téléphone (arm64) ni avec un vrai compte VPN ;
+  batterie et veille profonde non mesurées.
+- Version signée avec la clé de test d'Android : pour essayer, pas pour diffuser.
+- Pas de comptes de fournisseurs gérés par l'application, à la différence de
+  Linux : il faut créer le `.conf` ou le QR code chez le fournisseur.
+- Les configurations sont chiffrées par le Keystore du téléphone : elles ne se
+  retrouvent pas sur un autre appareil.
 - Le journal cite l'adresse du serveur.

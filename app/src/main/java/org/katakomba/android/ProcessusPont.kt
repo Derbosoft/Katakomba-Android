@@ -6,10 +6,11 @@ import java.io.File
 class ProcessusPont(private val natifs: File) {
     private var processus: Process? = null
 
-    /** `lie` suit la connexion TCP du pont ; appelé depuis le fil qui le lit. */
+    /** `pret` : le pont écoute ; `lie` : sa connexion TCP s'ouvre ou tombe.
+     *  Appelés depuis le fil qui le lit. */
     fun lancer(
         conf: ConfWg, socks: File, port: Int, portWg: Int,
-        lie: (Boolean) -> Unit, fin: (Int) -> Unit,
+        pret: () -> Unit, lie: (Boolean) -> Unit, fin: (Int) -> Unit,
     ) {
         val commande = listOf(File(natifs, "libpontwg.so").path) + conf.optionsPont() + listOf(
             "--socks", "unix:${socks.path}",
@@ -25,8 +26,10 @@ class ProcessusPont(private val natifs: File) {
                 // « HH:MM:SS message » : le journal remet sa propre heure.
                 p.inputStream.bufferedReader().forEachLine { ligne ->
                     val message = ligne.drop(9)
-                    Etat.noter("Pont : $message")
+                    // Le chemin de la socket n'apprend rien à personne.
+                    Etat.noter("Pont : " + message.replace(" (unix:${socks.path})", ""))
                     // Débuts de ligne garantis par le contrat du pont.
+                    if (message.startsWith("Écoute UDP")) pret()
                     if (message.startsWith("Connecté")) lie(true)
                     if (message.startsWith("Connexion perdue")) lie(false)
                 }
