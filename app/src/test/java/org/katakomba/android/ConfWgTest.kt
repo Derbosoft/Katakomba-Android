@@ -19,7 +19,7 @@ class ConfWgTest {
         "Endpoint = $endpoint\n"
 
     private fun refus(texte: String): String =
-        try { ConfWg.lire(texte); "" } catch (e: ConfRefusee) { e.motifs.joinToString("|") }
+        try { ConfWg.lire(texte); "" } catch (e: ConfRefusee) { e.motifs.joinToString("|") { "${it.quoi} ${it.precision}" } }
 
     @Test fun proton() {
         val c = ConfWg.lire(conf().replace("\n", "\r\n"))   // Proton écrit en CRLF
@@ -49,13 +49,13 @@ class ConfWgTest {
         val c = ConfWg.lire(conf(tete = tete))
         assertEquals("95.211.198.169:80", c.serveur)
         assertTrue(c.optionsPont().containsAll(listOf("--cible", "95.211.198.167:15351", "--uuid")))
-        assertTrue("requis" in refus(conf(tete = "# Katakomba-Emballage = ivpn")))
+        assertTrue("IVPN Katakomba-Serveur" in refus(conf(tete = "# Katakomba-Emballage = ivpn")))
     }
 
     @Test fun unNomNEstJamaisAccepte() {
         for (e in listOf("nl.exemple.net:51820", "1.2.3:1", "1.2.3.400:1", "1.2.3.4", "1.2.3.4:0",
                 "1.2.3.4:70000", "2001:db8::1:443", "[1.2.3.4]:443", "court.onion:443")) {
-            assertTrue(e, "Endpoint" in refus(conf(endpoint = e)))
+            assertTrue(e, "ENDPOINT" in refus(conf(endpoint = e)))
         }
         assertEquals("[2001:db8::1]:443", ConfWg.lire(conf(endpoint = "[2001:db8::1]:51820")).serveur)
         assertNull(ConfWg.ip("localhost"))
@@ -65,16 +65,16 @@ class ConfWgTest {
     @Test fun onionSeulementEnUdpSurTcp() {
         val o = "a".repeat(56) + ".onion:443"
         assertEquals(o, ConfWg.lire(conf(endpoint = o, dns = "10.64.0.1")).serveur)
-        assertTrue(".onion" in refus(conf(endpoint = o)))
+        assertTrue("ONION" in refus(conf(endpoint = o)))
     }
 
     @Test fun refus() {
-        assertTrue("privatekey" in refus(conf().replace(cle(1), "court")))
-        assertTrue("publickey absent" in refus(conf().replace("PublicKey", "Autre")))
-        assertTrue("un pair" in refus(conf() + "[Peer]\nPublicKey = ${cle(3)}\n"))
-        assertTrue("IPv4" in refus(conf(adresse = "2001:db8::2/128")))
-        assertTrue("section inconnue" in refus("[Autre]\n" + conf()))
-        assertTrue("volumineux" in refus("#".repeat(ConfWg.TAILLE_MAX + 1)))
+        assertTrue("CLE PrivateKey" in refus(conf().replace(cle(1), "court")))
+        assertTrue("ABSENT PublicKey" in refus(conf().replace("PublicKey", "Autre")))
+        assertTrue("UN_PAIR" in refus(conf() + "[Peer]\nPublicKey = ${cle(3)}\n"))
+        assertTrue("SANS_IPV4" in refus(conf(adresse = "2001:db8::2/128")))
+        assertTrue("SECTION" in refus("[Autre]\n" + conf()))
+        assertTrue("VOLUMINEUX" in refus("#".repeat(ConfWg.TAILLE_MAX + 1)))
         assertTrue(refus("").isNotEmpty())
     }
 
@@ -94,6 +94,40 @@ class ConfWgTest {
 
     @Test fun lesClesNePassentPasDansLeTexte() {
         assertFalse(cle(1) in ConfWg.lire(conf()).toString())
+    }
+
+    /** WireGuard accepte plusieurs lignes Address et DNS. */
+    @Test fun lignesRepetees() {
+        val c = ConfWg.lire(conf(interfaceEnPlus = "Address = fc00:bbbb:bbbb:bb01::3:102/128\nDNS = 10.2.0.9"))
+        assertEquals("10.2.0.2", c.adresse)
+        assertEquals("mullvad", c.emballage)
+        assertEquals(listOf("10.2.0.1", "10.2.0.9"), c.dns)
+        // Une clé répétée, elle, ne se concatène pas.
+        assertEquals(cle(4), ConfWg.lire(conf(interfaceEnPlus = "PrivateKey = ${cle(4)}")).clePrivee)
+    }
+
+    /** Fichiers abîmés ou hostiles : un refus, jamais une autre exception. */
+    @Test fun texteQuelconque() {
+        val alea = kotlin.random.Random(7)
+        val base = conf()
+        val signes = "[]=#:/.,\n\r \u0000\uFEFF9aZ+-é"
+        repeat(20_000) {
+            val t = StringBuilder(base)
+            repeat(alea.nextInt(1, 12)) {
+                val i = alea.nextInt(t.length)
+                when (alea.nextInt(3)) {
+                    0 -> t.deleteCharAt(i)
+                    1 -> t.insert(i, signes[alea.nextInt(signes.length)])
+                    else -> t.setCharAt(i, signes[alea.nextInt(signes.length)])
+                }
+            }
+            try {
+                val c = ConfWg.lire(t.toString())
+                // Accepté : rien ne peut ajouter une ligne aux réglages.
+                assertEquals(7, c.reglagesWg(1, 2).trimEnd().lines().size)
+                Circuit.demande(c.serveur)
+            } catch (_: ConfRefusee) {}
+        }
     }
 
     /** Rouvrir le tun laisse passer des paquets : seulement s'il le faut. */

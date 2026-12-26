@@ -25,11 +25,12 @@ object Noms {
         return interne ?: externe.ifEmpty { fournisseur(conf) }
     }
 
-    /** « nl-ams-wg-001 », « wg-CH-12 », « NL#5 » → code du pays. */
+    /** « nl-ams-wg-001 », « wg-CH-12 », « NL#5 » → code du pays.  Dans une
+     *  phrase (« serveur de la maison »), seules les majuscules comptent. */
     fun pays(nom: String): String? =
         nom.split(Regex("[^A-Za-z]+")).firstNotNullOfOrNull { mot ->
             val code = if (mot.equals("uk", ignoreCase = true)) "GB" else mot.uppercase()
-            code.takeIf { mot.length == 2 && it in ISO }
+            code.takeIf { mot.length == 2 && it in ISO && (' ' !in nom.trim() || mot == mot.uppercase()) }
         }
 
     /** Le drapeau, fait de deux lettres « indicateur régional ». */

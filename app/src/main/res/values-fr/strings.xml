@@ -7,6 +7,11 @@
     <string name="connecte">Protégé</string>
     <string name="muet">Reconnexion</string>
     <string name="sans_reseau">Pas de réseau</string>
+    <string name="interdit">Réseau interdit</string>
+    <string name="interdit_titre">Autoriser l\'accès au réseau</string>
+    <string name="interdit_aide">Autorisations → Network → Autoriser</string>
+    <string name="alerte_interdit">Accès au réseau interdit : trafic bloqué</string>
+    <string name="licences">Licences</string>
     <string name="alerte_coupure">Tunnel coupé : trafic bloqué</string>
     <string name="alerte_retour">Tunnel rétabli</string>
     <string name="connecter">Connecter</string>
@@ -58,4 +63,17 @@
     <string name="r_langue">Langue</string>
     <string name="unites">Ko Mo Go</string>
     <string name="pas_wireguard">Ce n\'est pas une configuration WireGuard.</string>
+    <string name="m_volumineux">Fichier trop volumineux.</string>
+    <string name="m_section">Ligne %1$s : section inconnue.</string>
+    <string name="m_ligne">Ligne %1$s : illisible.</string>
+    <string name="m_un_pair">Il faut exactement un [Peer].</string>
+    <string name="m_absent">%1$s est absent.</string>
+    <string name="m_cle">%1$s est mal formée.</string>
+    <string name="m_adresse">Address est illisible.</string>
+    <string name="m_sans_ipv4">Address : il faut une adresse IPv4.</string>
+    <string name="m_endpoint">Endpoint : adresse IP et port attendus, pas un nom.</string>
+    <string name="m_emballage">Katakomba-Emballage inconnu (%1$s).</string>
+    <string name="m_ip_port">%1$s : adresse IP et port attendus.</string>
+    <string name="m_ivpn">IVPN : %1$s absent ou mal formé.</string>
+    <string name="m_onion">Endpoint .onion : udp-over-tcp (Mullvad) seulement.</string>
 </resources>

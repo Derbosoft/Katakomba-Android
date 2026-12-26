@@ -8,6 +8,11 @@
     <string name="connecte">Protected</string>
     <string name="muet">Reconnecting</string>
     <string name="sans_reseau">No network</string>
+    <string name="interdit">Network denied</string>
+    <string name="interdit_titre">Allow network access</string>
+    <string name="interdit_aide">Permissions → Network → Allow</string>
+    <string name="alerte_interdit">Network access denied: traffic blocked</string>
+    <string name="licences">Licenses</string>
     <string name="alerte_coupure">Tunnel down: traffic blocked</string>
     <string name="alerte_retour">Tunnel is back</string>
     <string name="connecter">Connect</string>
@@ -59,4 +64,17 @@
     <string name="r_langue">Language</string>
     <string name="unites">KB MB GB</string>
     <string name="pas_wireguard">Not a WireGuard configuration.</string>
+    <string name="m_volumineux">File too large.</string>
+    <string name="m_section">Line %1$s: unknown section.</string>
+    <string name="m_ligne">Line %1$s: unreadable.</string>
+    <string name="m_un_pair">Exactly one [Peer] is needed.</string>
+    <string name="m_absent">%1$s is missing.</string>
+    <string name="m_cle">%1$s is malformed.</string>
+    <string name="m_adresse">Address is unreadable.</string>
+    <string name="m_sans_ipv4">Address: an IPv4 address is needed.</string>
+    <string name="m_endpoint">Endpoint: IP address and port needed, not a name.</string>
+    <string name="m_emballage">Unknown Katakomba-Emballage (%1$s).</string>
+    <string name="m_ip_port">%1$s: IP address and port needed.</string>
+    <string name="m_ivpn">IVPN: %1$s missing or malformed.</string>
+    <string name="m_onion">.onion Endpoint: udp-over-tcp (Mullvad) only.</string>
 </resources>

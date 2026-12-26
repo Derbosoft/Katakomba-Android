@@ -70,16 +70,17 @@ import org.katakomba.android.TunnelService
 import org.katakomba.android.Vue
 import java.util.Locale
 
-/** Ouvre un écran des réglages d'Android, absent de certains téléphones. */
-private fun Context.ouvrir(action: String, uri: Uri? = null) = try {
-    startActivity(Intent(action, uri))
+/** Ouvre un écran des réglages d'Android, absent de certains téléphones.  À
+ *  part : sinon, rouvrir Katakomba ramènerait à cet écran. */
+internal fun Context.ouvrir(action: String, uri: Uri? = null) = try {
+    startActivity(Intent(action, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 } catch (_: ActivityNotFoundException) {
-    startActivity(Intent(Settings.ACTION_SETTINGS))
+    startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun Reglages(vue: Vue, o: Options, pays: () -> Unit, journal: () -> Unit) {
+fun Reglages(vue: Vue, o: Options, pays: () -> Unit, journal: () -> Unit, licences: () -> Unit) {
     val c = LocalContext.current
     /** `tunnel` : le réglage touche au tunnel, repris aussitôt s'il est monté. */
     fun changer(tunnel: Boolean, f: (Options) -> Options) {
@@ -170,7 +171,9 @@ fun Reglages(vue: Vue, o: Options, pays: () -> Unit, journal: () -> Unit) {
             ) { Text(LocalLocale.current.platformLocale.language.uppercase(), color = Discret, fontSize = 15.sp) }
         }
         Text(
-            "Katakomba ${BuildConfig.VERSION_NAME}", Modifier.fillMaxWidth().padding(bottom = 20.dp),
+            "Katakomba ${BuildConfig.VERSION_NAME} · ${stringResource(R.string.licences)}",
+            Modifier.fillMaxWidth().padding(bottom = 8.dp).clip(CircleShape)
+                .clickable(role = Role.Button, onClick = licences).padding(vertical = 14.dp),
             color = Discret, fontSize = 13.sp, textAlign = TextAlign.Center,
         )
     }
@@ -297,6 +300,26 @@ fun Journal(fermer: () -> Unit) {
                     Text(l.take(8), color = Discret, fontSize = 12.sp, fontFamily = FontFamily.Monospace)
                     Text(l.drop(9), color = Clair, fontSize = 13.sp, lineHeight = 17.sp)
                 }
+            }
+        }
+    }
+}
+
+/** Katakomba et ce qu'il embarque : licences libres, textes complets. */
+@Composable
+fun Licences(fermer: () -> Unit) {
+    val c = LocalContext.current
+    val lignes = remember { c.resources.openRawResource(R.raw.licences).bufferedReader().use { it.readLines() } }
+    androidx.activity.compose.BackHandler(onBack = fermer)
+    Column(Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
+        Entete(R.string.licences, fermer) {}
+        LazyColumn(
+            Modifier.fillMaxSize().padding(bottom = 12.dp).clip(RoundedCornerShape(24.dp)).background(Carte),
+            contentPadding = PaddingValues(16.dp),
+        ) {
+            items(lignes) { l ->
+                if (l.startsWith("# ")) Text(l.drop(2), Modifier.padding(top = 18.dp), color = Violet, fontSize = 16.sp)
+                else Text(l, color = Discret, fontSize = 11.sp, lineHeight = 15.sp)
             }
         }
     }

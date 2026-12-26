@@ -30,12 +30,17 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.katakomba.android.ui.Accueil
 import org.katakomba.android.ui.Carte
 import org.katakomba.android.ui.Discret
 import org.katakomba.android.ui.Fond
 import org.katakomba.android.ui.Icone
 import org.katakomba.android.ui.Journal
+import org.katakomba.android.ui.Licences
 import org.katakomba.android.ui.ListeServeurs
 import org.katakomba.android.ui.PaysExclus
 import org.katakomba.android.ui.Reglages
@@ -49,13 +54,15 @@ private enum class Ecran(val icone: Int, val titre: Int) {
     ACCUEIL(R.drawable.s_shield, R.string.connexion),
     SERVEURS(R.drawable.s_public, R.string.serveurs),
     REGLAGES(R.drawable.s_settings, R.string.reglages),
-    SCANNER(0, 0), PAYS(0, 0), JOURNAL(0, 0),
+    SCANNER(0, 0), PAYS(0, 0), JOURNAL(0, 0), LICENCES(0, 0),
 }
 
 class MainActivity : ComponentActivity() {
     private var ecran by mutableStateOf(Ecran.ACCUEIL)
     /** Motifs d'un import refusé, ou null. */
     private var refus by mutableStateOf<List<String>?>(null)
+    /** Le réseau est-il retiré à l'application (GrapheneOS) ? */
+    private var interdit by mutableStateOf(false)
 
     private val accord = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         if (it.resultCode == RESULT_OK) TunnelService.demarrer(this)
@@ -79,6 +86,8 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         Etat.regarde = true
+        interdit = AccesReseau.interdit()
+        Relance.reprendre(this)
         TunnelService.rafraichir(this)
     }
 
@@ -114,11 +123,17 @@ class MainActivity : ComponentActivity() {
 
     private fun choisirFichiers() = fichiers.launch(arrayOf("*/*"))
 
+    /** Hors du fil de l'écran : lire une grande image prend des secondes. */
     private fun importer(uris: List<Uri>) {
-        val motifs = mutableListOf<String>()
-        var ajoutes = 0
-        for (uri in uris) essayer(motifs) { Importation.fichier(this, uri); ajoutes++ }
-        conclure(ajoutes, motifs)
+        if (uris.isEmpty()) return
+        lifecycleScope.launch {
+            val motifs = mutableListOf<String>()
+            var ajoutes = 0
+            withContext(Dispatchers.IO) {
+                for (uri in uris) essayer(motifs) { Importation.fichier(applicationContext, uri); ajoutes++ }
+            }
+            conclure(ajoutes, motifs)
+        }
     }
 
     private fun qrLu(texte: String) {
@@ -133,7 +148,8 @@ class MainActivity : ComponentActivity() {
             action()
         } catch (e: ConfRefusee) {
             // Une seule phrase si ce n'est pas du tout un fichier WireGuard.
-            motifs += if (e.motifs.any { "privatekey absent" in it }) listOf(getString(R.string.pas_wireguard)) else e.motifs
+            motifs += if (Motif(Motif.Quoi.ABSENT, "PrivateKey") in e.motifs) listOf(getString(R.string.pas_wireguard))
+            else e.motifs.map { getString(it.quoi.texte, it.precision) }
         } catch (e: Exception) {
             motifs += e.toString()
         }
@@ -164,6 +180,7 @@ class MainActivity : ComponentActivity() {
             }
             Ecran.PAYS -> return Plein { PaysExclus(options) { ecran = Ecran.REGLAGES } }
             Ecran.JOURNAL -> return Plein { Journal { ecran = Ecran.REGLAGES } }
+            Ecran.LICENCES -> return Plein { Licences { ecran = Ecran.REGLAGES } }
             else -> {}
         }
         BackHandler(ecran != Ecran.ACCUEIL) { ecran = Ecran.ACCUEIL }
@@ -185,9 +202,11 @@ class MainActivity : ComponentActivity() {
             Box(Modifier.padding(marges)) {
                 when (ecran) {
                     Ecran.SERVEURS -> ListeServeurs(vue, liste, courant, { ecran = Ecran.SCANNER }, ::choisirFichiers)
-                    Ecran.REGLAGES -> Reglages(vue, options, { ecran = Ecran.PAYS }) { ecran = Ecran.JOURNAL }
+                    Ecran.REGLAGES -> Reglages(
+                        vue, options, { ecran = Ecran.PAYS }, { ecran = Ecran.JOURNAL }, { ecran = Ecran.LICENCES },
+                    )
                     else -> Accueil(
-                        vue, liste.find { it.id == vue.serveur } ?: courant, ::basculer,
+                        vue, interdit, liste.find { it.id == vue.serveur } ?: courant, ::basculer,
                         { TunnelService.nouveauCircuit(this@MainActivity) }, { ecran = Ecran.SERVEURS },
                         { ecran = Ecran.SCANNER }, ::choisirFichiers,
                     )

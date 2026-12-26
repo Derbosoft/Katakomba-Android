@@ -3,9 +3,24 @@ package org.katakomba.android
 import java.math.BigInteger
 import java.net.InetAddress
 import java.util.Base64
+import org.katakomba.android.Motif.Quoi
+
+/** Pourquoi un .conf est refusé ; `precision` : un numéro de ligne ou un nom de
+ *  champ, jamais une valeur du fichier. */
+data class Motif(val quoi: Quoi, val precision: String = "") {
+    enum class Quoi(val texte: Int) {
+        VOLUMINEUX(R.string.m_volumineux), SECTION(R.string.m_section), LIGNE(R.string.m_ligne),
+        UN_PAIR(R.string.m_un_pair), ABSENT(R.string.m_absent), CLE(R.string.m_cle),
+        ADRESSE(R.string.m_adresse), SANS_IPV4(R.string.m_sans_ipv4), ENDPOINT(R.string.m_endpoint),
+        EMBALLAGE(R.string.m_emballage), IP_PORT(R.string.m_ip_port), IVPN(R.string.m_ivpn),
+        ONION(R.string.m_onion), PAS_DE_QR(R.string.pas_de_qr),
+    }
+}
 
 /** Un .conf refusé, avec chaque motif. */
-class ConfRefusee(val motifs: List<String>) : Exception(motifs.joinToString("\n"))
+class ConfRefusee(val motifs: List<Motif>) : Exception(motifs.joinToString()) {
+    constructor(quoi: Motif.Quoi) : this(listOf(Motif(quoi)))
+}
 
 /**
  * Un fichier .conf WireGuard, contrôlé.  Mêmes règles que `analyser_wg` de
@@ -71,9 +86,9 @@ data class ConfWg(
 
         fun lire(texte: String): ConfWg {
             if (texte.length > TAILLE_MAX) {
-                throw ConfRefusee(listOf("fichier trop volumineux"))
+                throw ConfRefusee(Quoi.VOLUMINEUX)
             }
-            val refus = mutableListOf<String>()
+            val refus = mutableListOf<Motif>()
             val vu = mutableMapOf<Pair<String, String>, String>()
             val commentaires = mutableMapOf<String, String>()
             var section = ""
@@ -90,41 +105,45 @@ data class ConfWg(
                 if (brute.startsWith("[") && brute.endsWith("]")) {
                     section = brute.substring(1, brute.length - 1).trim().lowercase()
                     if (section == "peer") pairs++
-                    else if (section != "interface") refus += "ligne ${i + 1} : section inconnue"
+                    else if (section != "interface") refus += Motif(Quoi.SECTION, "${i + 1}")
                     continue
                 }
                 val nom = brute.substringBefore('=').trim().lowercase()
                 if ('=' !in brute || section !in setOf("interface", "peer")) {
-                    refus += "ligne ${i + 1} : ligne illisible"
+                    refus += Motif(Quoi.LIGNE, "${i + 1}")
                     continue
                 }
                 if (nom in SCRIPTS) continue   // scripts de wg-quick : jamais exécutés
-                vu[section to nom] = brute.substringAfter('=').trim()
+                val valeur = brute.substringAfter('=').trim()
+                // WireGuard accepte plusieurs lignes Address ou DNS : elles
+                // s'ajoutent.  Pour le reste, la dernière l'emporte.
+                val avant = vu[section to nom].takeIf { nom == "address" || nom == "dns" }
+                vu[section to nom] = if (avant == null) valeur else "$avant,$valeur"
             }
-            if (pairs != 1) refus += "il faut exactement un pair ([Peer])"
+            if (pairs != 1) refus += Motif(Quoi.UN_PAIR)
 
-            fun cle(section: String, nom: String, requise: Boolean): String? {
-                val v = vu[section to nom]
+            fun cle(section: String, champ: String, requise: Boolean): String? {
+                val v = vu[section to champ.lowercase()]
                 if (v == null) {
-                    if (requise) refus += "$nom absent de [$section]"
+                    if (requise) refus += Motif(Quoi.ABSENT, champ)
                 } else if (!cleValide(v)) {
-                    refus += "$nom mal formée (32 octets en base64 attendus)"
+                    refus += Motif(Quoi.CLE, champ)
                 }
                 return v
             }
-            val clePrivee = cle("interface", "privatekey", true)
-            val clePublique = cle("peer", "publickey", true)
-            val clePartagee = cle("peer", "presharedkey", false)
+            val clePrivee = cle("interface", "PrivateKey", true)
+            val clePublique = cle("peer", "PublicKey", true)
+            val clePartagee = cle("peer", "PresharedKey", false)
 
             var adresse: String? = null
             var mullvad = false
             val adresses = vu["interface" to "address"]
-            if (adresses == null) refus += "address absent de [interface]"
+            if (adresses == null) refus += Motif(Quoi.ABSENT, "Address")
             for (morceau in adresses.orEmpty().split(",").map { it.trim() }) {
                 if (morceau.isEmpty()) continue
                 val ip = ip(morceau.substringBefore('/'))
                 if (ip == null) {
-                    refus += "Address illisible"
+                    refus += Motif(Quoi.ADRESSE)
                     break
                 }
                 if (ip.address.size == 4) {
@@ -133,8 +152,8 @@ data class ConfWg(
                     mullvad = true
                 }
             }
-            if (adresse == null && adresses != null && "Address illisible" !in refus) {
-                refus += "Address : aucune adresse IPv4"
+            if (adresse == null && adresses != null && Motif(Quoi.ADRESSE) !in refus) {
+                refus += Motif(Quoi.SANS_IPV4)
             }
 
             val dns = mutableListOf<String>()
@@ -148,19 +167,19 @@ data class ConfWg(
 
             val endpoint = vu["peer" to "endpoint"]
             val hotePort = endpoint?.let { hotePort(it, onion = true) }
-            if (endpoint == null) refus += "endpoint absent de [peer]"
+            if (endpoint == null) refus += Motif(Quoi.ABSENT, "Endpoint")
             else if (hotePort == null) {
-                refus += "Endpoint : adresse IP et port attendus (pas de nom de domaine)"
+                refus += Motif(Quoi.ENDPOINT)
             }
 
             val emballage =
                 (commentaires["emballage"] ?: if (mullvad) "mullvad" else "proton").lowercase()
             if (emballage !in EMBALLAGES) {
-                refus += "Katakomba-Emballage inconnu (${EMBALLAGES.joinToString()} attendu)"
+                refus += Motif(Quoi.EMBALLAGE, EMBALLAGES.joinToString())
             }
             fun commentaire(nom: String): String? = commentaires[nom.lowercase()]?.let {
                 val hp = hotePort(it, onion = false)
-                if (hp == null) refus += "Katakomba-$nom : adresse IP et port attendus"
+                if (hp == null) refus += Motif(Quoi.IP_PORT, "Katakomba-$nom")
                 hp?.let { (h, p) -> assembler(h, p) }
             }
             var serveur = commentaire("Serveur")
@@ -168,17 +187,17 @@ data class ConfWg(
             val uuid = commentaires["uuid"]?.lowercase()
             if (emballage == "ivpn") {
                 if (serveur == null || cible == null) {
-                    refus += "emballage ivpn : Katakomba-Serveur et Katakomba-Cible requis"
+                    refus += Motif(Quoi.IVPN, "Katakomba-Serveur, Katakomba-Cible")
                 }
                 if (uuid == null || !UUID.matches(uuid)) {
-                    refus += "emballage ivpn : Katakomba-UUID absent ou mal formé"
+                    refus += Motif(Quoi.IVPN, "Katakomba-UUID")
                 }
             } else if (serveur == null && hotePort != null) {
                 // Proton (Stealth) et Mullvad (udp-over-tcp) : TCP 443.
                 serveur = assembler(hotePort.first, 443)
             }
             if (hotePort != null && ONION.matches(hotePort.first) && emballage != "mullvad") {
-                refus += "Endpoint .onion : emballage mullvad (udp-over-tcp) seulement"
+                refus += Motif(Quoi.ONION)
             }
             if (refus.isNotEmpty()) throw ConfRefusee(refus)
             return ConfWg(

@@ -34,10 +34,16 @@ tar xzOf "$archive" data/geoip > app/src/main/assets/geoip
 llvm="$ANDROID_NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64/bin"
 export PATH="$llvm:$PATH"
 c=${cible//-/_}; C=${c^^}
-export "CC_$c=$llvm/$cible$API-clang" "AR_$c=$llvm/llvm-ar" "RANLIB_$c=$llvm/llvm-ranlib"
+# Sans chemin : OpenSSL inscrit sa ligne de compilation dans le binaire, et
+# Rust les chemins de ses sources.  Ceux de ce PC ne regardent personne.
+export "CC_$c=$cible$API-clang" "AR_$c=llvm-ar" "RANLIB_$c=llvm-ranlib"
+export RUSTFLAGS="--remap-path-prefix=$CARGO_HOME=/cargo --remap-path-prefix=$RUSTUP_HOME=/rustup --remap-path-prefix=$PWD=/src"
 export "CARGO_TARGET_${C}_LINKER=$llvm/$cible$API-clang"
 verrou=--locked; [ -f pont/Cargo.lock ] || verrou=
 (cd pont && cargo build -q --release $verrou --target "$cible" --target-dir "target/$1")
 cp "pont/target/$1/$cible/release/pont-wg" "$sortie/libpontwg.so"
 chmod 755 "$sortie"/lib*.so
+if grep -aq "$HOME" "$sortie/libpontwg.so"; then
+  echo "libpontwg.so contient encore des chemins de ce PC" >&2; exit 1
+fi
 ls -l "$sortie"

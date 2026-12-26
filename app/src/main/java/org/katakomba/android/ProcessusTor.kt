@@ -77,8 +77,7 @@ class ProcessusTor(private val natifs: File, private val dossier: File) {
     }
 
     fun arreter() {
-        processus?.destroy()
-        processus?.waitFor()        // il verrouille son dossier de données
+        processus?.finir()          // il verrouille son dossier de données
         processus = null
     }
 
@@ -89,6 +88,8 @@ class ProcessusTor(private val natifs: File, private val dossier: File) {
             val neuf = File(dossier, "geoip.neuf")
             ouvrir().use { e -> neuf.outputStream().use { e.copyTo(it) } }
             neuf.renameTo(f)
+            // 10 Mo par version : celle d'avant la mise à jour ne sert plus.
+            dossier.listFiles { x -> x.name.startsWith("geoip-") && x != f }?.forEach { it.delete() }
         }
         f.path
     } catch (_: java.io.IOException) {

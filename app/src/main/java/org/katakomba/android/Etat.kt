@@ -7,7 +7,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-enum class Phase { ARRETE, TOR, POIGNEE, CONNECTE, MUET, SANS_RESEAU }
+enum class Phase { ARRETE, TOR, POIGNEE, CONNECTE, MUET, SANS_RESEAU, INTERDIT }
 
 /** Tout ce que montrent l'écran, la tuile et la notification. */
 data class Vue(

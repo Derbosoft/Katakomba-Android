@@ -19,7 +19,7 @@ object Importation {
         val octets = c.contentResolver.openInputStream(uri)!!.use { lire(it, IMAGE_MAX) }
         val image = if (type.startsWith("image/") || !ressembleAUnTexte(octets)) image(octets) else null
         if (image != null) {
-            val texte = qr(image) ?: throw ConfRefusee(listOf(c.getString(R.string.pas_de_qr)))
+            val texte = qr(image) ?: throw ConfRefusee(Motif.Quoi.PAS_DE_QR)
             return Serveurs.ajouter(c, texte, null)
         }
         return Serveurs.ajouter(c, String(octets, Charsets.UTF_8), nom)
@@ -36,7 +36,7 @@ object Importation {
             if (n < 0) break
             sortie.write(tampon, 0, n)
         }
-        if (sortie.size() > max) throw ConfRefusee(listOf("fichier trop volumineux"))
+        if (sortie.size() > max) throw ConfRefusee(Motif.Quoi.VOLUMINEUX)
         return sortie.toByteArray()
     }
 

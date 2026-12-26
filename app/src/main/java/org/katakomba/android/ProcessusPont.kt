@@ -41,8 +41,7 @@ class ProcessusPont(private val natifs: File) {
     }
 
     fun arreter() {
-        processus?.destroy()
-        processus?.waitFor()        // le port doit être libre pour le suivant
+        processus?.finir()          // le port doit être libre pour le suivant
         processus = null
     }
 }

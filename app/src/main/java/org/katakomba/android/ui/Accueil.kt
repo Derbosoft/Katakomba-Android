@@ -1,6 +1,8 @@
 package org.katakomba.android.ui
 
+import android.net.Uri
 import android.os.SystemClock
+import android.provider.Settings
 import android.text.format.DateUtils
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -53,6 +55,7 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -74,12 +77,13 @@ import org.katakomba.android.Vue
 fun couleur(p: Phase) = when (p) {
     Phase.ARRETE -> Violet
     Phase.CONNECTE -> Vert
+    Phase.INTERDIT -> Rouge
     else -> Orange
 }
 
 @Composable
 fun Accueil(
-    vue: Vue, serveur: Serveur?, basculer: () -> Unit, circuit: () -> Unit,
+    vue: Vue, interdit: Boolean, serveur: Serveur?, basculer: () -> Unit, circuit: () -> Unit,
     serveurs: () -> Unit, scanner: () -> Unit, fichier: () -> Unit,
 ) = BoxWithConstraints(Modifier.fillMaxSize()) {
     // Centré quand tout tient, défilant sur un petit écran ou en grand texte.
@@ -87,12 +91,12 @@ fun Accueil(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).heightIn(min = maxHeight)
             .padding(horizontal = 20.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
-    ) { Contenu(vue, serveur, basculer, circuit, serveurs, scanner, fichier) }
+    ) { Contenu(vue, interdit, serveur, basculer, circuit, serveurs, scanner, fichier) }
 }
 
 @Composable
 private fun ColumnScope.Contenu(
-    vue: Vue, serveur: Serveur?, basculer: () -> Unit, circuit: () -> Unit,
+    vue: Vue, interdit: Boolean, serveur: Serveur?, basculer: () -> Unit, circuit: () -> Unit,
     serveurs: () -> Unit, scanner: () -> Unit, fichier: () -> Unit,
 ) {
     if (serveur == null) {
@@ -124,6 +128,10 @@ private fun ColumnScope.Contenu(
         }
     }
     Spacer(Modifier.height(14.dp))
+    if (interdit || vue.phase == Phase.INTERDIT) {
+        ReseauInterdit()
+        Spacer(Modifier.height(14.dp))
+    }
     AnimatedVisibility(vue.phase == Phase.CONNECTE) {
         Column { Mesures(vue, circuit); Spacer(Modifier.height(14.dp)) }
     }
@@ -144,11 +152,26 @@ private fun ColumnScope.Contenu(
     Spacer(Modifier.height(20.dp))
 }
 
+/** GrapheneOS : l'autorisation « Network » est retirée.  Un appui mène au
+ *  bon écran. */
+@Composable
+private fun ReseauInterdit() {
+    val c = LocalContext.current
+    Bloc(Modifier.clickable(role = Role.Button) {
+        c.ouvrir(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", c.packageName, null))
+    }) {
+        Ligne(
+            R.drawable.s_block, Rouge, stringResource(R.string.interdit_titre),
+            note = stringResource(R.string.interdit_aide),
+        ) { Icone(R.drawable.s_chevron_right, Discret) }
+    }
+}
+
 /** Téléphone → Tor → serveur → Internet : chaque étape s'allume à son tour. */
 @Composable
 private fun Trajet(vue: Vue, serveur: Serveur) {
     val etapes = when (vue.phase) {
-        Phase.ARRETE, Phase.SANS_RESEAU -> 0
+        Phase.ARRETE, Phase.SANS_RESEAU, Phase.INTERDIT -> 0
         Phase.TOR -> 1
         Phase.POIGNEE, Phase.MUET -> 2
         Phase.CONNECTE -> 4
@@ -213,12 +236,12 @@ private fun GrosBouton(vue: Vue, appui: () -> Unit) {
     val teinte by animateColorAsState(couleur(vue.phase), tween(600), label = "teinte")
     val progres by animateFloatAsState(
         when (vue.phase) {
-            Phase.ARRETE, Phase.SANS_RESEAU -> 0f
+            Phase.ARRETE, Phase.SANS_RESEAU, Phase.INTERDIT -> 0f
             Phase.TOR -> vue.bootstrap / 100f
             else -> 1f
         }, tween(600), label = "progres",
     )
-    val attente = vue.phase != Phase.ARRETE && vue.phase != Phase.CONNECTE && vue.phase != Phase.SANS_RESEAU
+    val attente = vue.phase in setOf(Phase.TOR, Phase.POIGNEE, Phase.MUET)
     val tour = if (attente) rememberInfiniteTransition(label = "tour").animateFloat(
         0f, 360f, infiniteRepeatable(tween(4000, easing = LinearEasing), RepeatMode.Restart), label = "tour",
     ).value else 0f
@@ -250,7 +273,7 @@ private fun GrosBouton(vue: Vue, appui: () -> Unit) {
                 )
             }
         }
-        val gris = if (vue.phase == Phase.ARRETE || vue.phase == Phase.SANS_RESEAU) .35f else 1f
+        val gris = if (progres == 0f && !attente) .35f else 1f
         Image(
             painterResource(R.drawable.embleme), null, Modifier.fillMaxSize(.66f),
             colorFilter = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(gris) }),

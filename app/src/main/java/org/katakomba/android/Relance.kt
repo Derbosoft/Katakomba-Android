@@ -44,6 +44,14 @@ class Relance : BroadcastReceiver() {
             c, 0, Intent(c, Relance::class.java), PendingIntent.FLAG_IMMUTABLE,
         )
 
+        /** Tuée puis rouverte par l'utilisateur : sans attendre l'alarme. */
+        fun reprendre(c: Context) {
+            if (TunnelService.actif || !voulu(c)) return
+            if (Serveurs.courant() == null || VpnService.prepare(c) != null) return
+            Etat.noter("Reprise du tunnel.")
+            TunnelService.demarrer(c)
+        }
+
         fun armer(c: Context) {
             memoire(c).edit().putBoolean("voulu", true).apply()
             c.getSystemService(AlarmManager::class.java).setRepeating(

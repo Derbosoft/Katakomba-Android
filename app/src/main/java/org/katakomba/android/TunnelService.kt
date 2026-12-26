@@ -69,6 +69,9 @@ class TunnelService : VpnService() {
     private var coupeDepuis = 0L
     private var prevenu = false
     /** Un processus arrêté exprès annonce sa fin : on l'ignore. */
+    @Volatile private var dernier = 0         // numéro de la dernière demande
+    private val poignee = Poignee()
+    private var horsLigne = false
     private var numeroTor = 0
     private var numeroPont = 0
 
@@ -90,22 +93,40 @@ class TunnelService : VpnService() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         // Aussi pour « VPN permanent » : Android démarre lui-même le service.
         premierPlan()
-        when (intent?.action) {
-            ARRETER -> { executer { arreter() }; return START_NOT_STICKY }
-            APPLIQUER -> executer { appliquer() }
-            CIRCUIT -> executer { if (serveur != null) { tirages = 0; nouveauCircuit() } }
-            RAFRAICHIR -> executer { if (serveur != null) planifier(0) }
-            OUBLIER -> executer { oublierTor() }
-            else -> executer { demarrer() }
+        dernier = startId
+        val action = intent?.action
+        executer {
+            try {
+                when (action) {
+                    ARRETER -> arreter()
+                    APPLIQUER -> appliquer()
+                    CIRCUIT -> if (serveur != null) { tirages = 0; nouveauCircuit() }
+                    RAFRAICHIR -> if (serveur != null) planifier(0)
+                    OUBLIER -> oublierTor()
+                    else -> demarrer()
+                }
+            } finally {
+                quitter(startId)
+            }
         }
-        return START_STICKY
+        return if (action == ARRETER) START_NOT_STICKY else START_STICKY
+    }
+
+    /**
+     * Tunnel arrêté : le service se retire, sauf si une demande plus récente
+     * l'attend (deux appuis rapprochés).  Sans ce numéro, l'arrêt emportait le
+     * tunnel que l'utilisateur venait de redemander.
+     */
+    private fun quitter(startId: Int) {
+        if (serveur == null && stopSelfResult(startId)) stopForeground(STOP_FOREGROUND_REMOVE)
     }
 
     /** L'utilisateur a retiré l'autorisation, ou lancé un autre VPN. */
-    override fun onRevoke() = executer { arreter() }
+    override fun onRevoke() = executer { arreter(); quitter(dernier) }
 
     override fun onDestroy() {
-        executer { liberer() }
+        // Déjà arrêté : ne pas toucher à ce que partage un service tout neuf.
+        executer { if (serveur != null) liberer() }
         fil.shutdown()
         super.onDestroy()
     }
@@ -118,6 +139,8 @@ class TunnelService : VpnService() {
                 } catch (e: Exception) {
                     // Le tun reste ouvert : une erreur bloque, elle ne découvre pas.
                     Etat.noter("Erreur : ${e.javaClass.simpleName} ${e.message.orEmpty()}")
+                    // Et la surveillance continue, pour en sortir.
+                    if (serveur != null && ronde?.isDone != false) planifier(5)
                 }
             }
         } catch (_: RejectedExecutionException) {
@@ -157,8 +180,9 @@ class TunnelService : VpnService() {
         Relance.armer(this)
         Etat.noter("Trafic bloqué jusqu'à la connexion.")
         lireVerrou()
-        ecouterReseaux()
+        // D'abord Tor, qui fixe l'état affiché : le tun est déjà ouvert.
         lancerTor()
+        ecouterReseaux()
         planifier(5)
     }
 
@@ -190,7 +214,7 @@ class TunnelService : VpnService() {
             tunLocal = options.local
         }
         serveur = s
-        choisirPorts()
+        portPont = 0                      // choisis au lancement du pont
         tirages = 0
         essaiDepuis = SystemClock.elapsedRealtime()
         Etat.changer { it.copy(serveur = s.id, secours = secours, recus = 0, emis = 0, latence = 0) }
@@ -236,7 +260,10 @@ class TunnelService : VpnService() {
     }
 
     private fun changer(s: Serveur, secours: Boolean) {
-        if (!ouvrir(s, secours)) return arreter()
+        if (!ouvrir(s, secours)) {
+            arreter()
+            return quitter(dernier)
+        }
         Etat.noter((if (secours) "Serveur de secours : " else "Serveur : ") + s.nom)
         if (torOptions() != optionsTor) {
             arreterPont()
@@ -257,14 +284,32 @@ class TunnelService : VpnService() {
         torPret = false
         optionsTor = torOptions()
         val numero = ++numeroTor
+        tor.arreter()
         Etat.changer { it.copy(bootstrap = 0) }
-        passer(Phase.TOR)
+        if (AccesReseau.interdit()) return interdire()
+        attendreTor()
         Etat.noter("Démarrage de Tor.")
-        tor.lancer(
-            optionsTor,
-            avancement = { n -> executer { if (numero == numeroTor) avancementTor(n) } },
-            fin = { code -> executer { if (numero == numeroTor) torMort(code) } },
-        )
+        try {
+            tor.lancer(
+                optionsTor,
+                avancement = { n -> executer { if (numero == numeroTor) avancementTor(n) } },
+                fin = { code -> executer { if (numero == numeroTor) torMort(code) } },
+            )
+        } catch (e: java.io.IOException) {
+            Etat.noter("Tor ne démarre pas : ${e.message.orEmpty()}")
+            torMort(-1)
+        }
+    }
+
+    private fun attendreTor() = passer(if (horsLigne) Phase.SANS_RESEAU else Phase.TOR)
+
+    /** Autorisation « Network » de GrapheneOS retirée : le trafic reste bloqué,
+     *  et l'utilisateur doit savoir pourquoi. */
+    private fun interdire() {
+        if (Etat.vue.value.phase == Phase.INTERDIT) return
+        Etat.noter("Android interdit le réseau à Katakomba : trafic bloqué.")
+        passer(Phase.INTERDIT)
+        if (options.prevenir && !Etat.regarde) alerter(R.string.alerte_interdit)
     }
 
     private fun avancementTor(n: Int) {
@@ -279,6 +324,7 @@ class TunnelService : VpnService() {
     /** Pont et WireGuard, une fois Tor prêt. */
     private fun relier() {
         lancerPont()
+        if (Etat.vue.value.phase == Phase.INTERDIT) return planifier(5)
         essaiDepuis = SystemClock.elapsedRealtime()
         passer(Phase.POIGNEE)
         planifier(1)
@@ -287,7 +333,7 @@ class TunnelService : VpnService() {
     private fun torMort(code: Int) {
         Etat.noter("Tor s'est arrêté (code $code), nouvel essai dans $attenteTor s.")
         torPret = false
-        passer(Phase.TOR)
+        attendreTor()
         val numero = numeroTor
         plusTard(attenteTor) { if (numero == numeroTor && serveur != null) lancerTor() }
         attenteTor = (attenteTor * 2).coerceAtMost(60)
@@ -295,8 +341,10 @@ class TunnelService : VpnService() {
 
     private fun lancerPont() {
         arreterPont()
+        if (AccesReseau.interdit()) return interdire()
         val numero = numeroPont
         circuitAMesurer = true
+        if (portPont == 0) choisirPorts()
         pont.lancer(
             serveur!!.conf, tor.socks, portPont, portWg,
             // WireGuard seulement une fois le pont à l'écoute : sinon sa première
@@ -334,7 +382,7 @@ class TunnelService : VpnService() {
         Etat.noter("Le pont s'est arrêté (code $code).")
         if (!pontPret) {                  // jamais à l'écoute : port pris
             arreterWireGuard()
-            choisirPorts()
+            portPont = 0
         }
         pontChange(false)
         val numero = numeroPont
@@ -344,6 +392,7 @@ class TunnelService : VpnService() {
     private fun monterWireGuard() {
         val reglages = serveur!!.conf.reglagesWg(portPont, portWg, options.maintien)
         // Une copie : wireguard-go ferme la sienne, le tun lui survit.
+        poignee.oublier()
         val p = WireGuard.demarrer(tun!!.dup().detachFd(), reglages)
         if (p >= 0) {
             poste = p
@@ -351,7 +400,7 @@ class TunnelService : VpnService() {
         }
         // Presque toujours un port pris entre-temps par une autre application.
         Etat.noter("wireguard-go refuse de démarrer ($p), nouvel essai.")
-        choisirPorts()
+        portPont = 0
         val numero = numeroPont
         plusTard(1) { if (numero == numeroPont && serveur != null) lancerPont() }
     }
@@ -375,16 +424,23 @@ class TunnelService : VpnService() {
         ronde = plusTard(secondes) { surveiller() }
     }
 
-    /** WireGuard renouvelle ses clés toutes les 2 min et les refuse après 3 :
-     *  passé 200 s sans poignée de main, plus rien ne passe. */
     private fun surveiller() {
         if (serveur == null) return
         if (Etat.regarde) lireVerrou()
         val phase = Etat.vue.value.phase
+        if (phase == Phase.INTERDIT) {
+            // GrapheneOS nous relance en rendant l'autorisation ; un autre
+            // Android peut ne pas le faire.
+            if (!AccesReseau.interdit()) {
+                annonces.cancel(2)
+                lancerTor()
+            }
+            return planifier(if (Etat.regarde) 2 else 30)
+        }
         if (poste >= 0 && torPret && phase != Phase.SANS_RESEAU) {
             val m = WireGuard.mesurer(poste)
             Etat.changer { it.copy(recus = m.recus, emis = m.emis) }
-            val fraiche = System.currentTimeMillis() / 1000 - m.poignee < POIGNEE_PERIMEE
+            val fraiche = poignee.fraiche(m.poignee, SystemClock.elapsedRealtime())
             // Une session WireGuard survit à la coupure du pont : la poignée
             // de main seule dirait « connecté » alors que rien ne passe.
             if (fraiche && pontLie) {
@@ -392,7 +448,7 @@ class TunnelService : VpnService() {
                 muets = 0
                 passer(Phase.CONNECTE)
                 if (circuitAMesurer) mesurerCircuit()
-            } else if (!fraiche && m.poignee > 0 && ++muets >= 2) {
+            } else if (!fraiche && poignee.faite && ++muets >= 2) {
                 // Deux rondes de suite : au réveil du téléphone, la première
                 // trouve toujours une poignée de main trop vieille.
                 if (phase != Phase.MUET) essaiDepuis = SystemClock.elapsedRealtime()
@@ -510,6 +566,11 @@ class TunnelService : VpnService() {
         } else {
             reseaux.requestNetwork(demande, surReseau)
         }
+        // Android n'annonce que les réseaux présents : leur absence se déduit.
+        val inscription = debutEcoute
+        plusTard(2) {
+            if (serveur != null && reseau == null && debutEcoute == inscription && !horsLigne) perdreReseau()
+        }
     }
 
     private val surReseau = object : ConnectivityManager.NetworkCallback() {
@@ -525,21 +586,25 @@ class TunnelService : VpnService() {
     private fun reseauChange(nouveau: Network?) {
         if (serveur == null || nouveau == reseau) return
         // Annonce du réseau déjà en place, à l'inscription : Tor vient de partir.
-        val premier = reseau == null && SystemClock.elapsedRealtime() - debutEcoute < 1000
+        val premier = reseau == null && !horsLigne && SystemClock.elapsedRealtime() - debutEcoute < 1000
         reseau = nouveau
-        if (nouveau == null) {
-            Etat.noter("Plus de réseau.")
-            arreterPont()                 // relancé au retour
-            tor.commander("SETCONF DisableNetwork=1")
-            passer(Phase.SANS_RESEAU)
-            return
-        }
+        if (nouveau == null) return perdreReseau()
+        horsLigne = false
         if (premier) return
         Etat.noter("Changement de réseau.")
         tor.commander("SETCONF DisableNetwork=1", "SETCONF DisableNetwork=0")
         tirages = 0
         Etat.changer { it.copy(latence = 0) }
-        if (torPret) relier() else passer(Phase.TOR)
+        if (torPret) relier() else if (Etat.vue.value.phase != Phase.INTERDIT) passer(Phase.TOR)
+    }
+
+    private fun perdreReseau() {
+        horsLigne = true
+        if (Etat.vue.value.phase == Phase.INTERDIT) return    // la vraie cause
+        Etat.noter("Pas de réseau.")
+        arreterPont()                     // relancé au retour
+        tor.commander("SETCONF DisableNetwork=1")
+        passer(Phase.SANS_RESEAU)
     }
 
     // ── Arrêt ────────────────────────────────────────────────────────────────
@@ -554,6 +619,7 @@ class TunnelService : VpnService() {
         serveur = null
         actif = false
         reseau = null
+        horsLigne = false
         torPret = false
         arreterPont()
         tor.arreter()
@@ -562,12 +628,11 @@ class TunnelService : VpnService() {
         Etat.changer { Vue() }
     }
 
-    /** Arrêt voulu ; `liberer` seul laisse l'alarme relancer le tunnel. */
+    /** Arrêt voulu ; `liberer` seul laisse l'alarme relancer le tunnel.
+     *  Le service lui-même se retire dans `quitter`. */
     private fun arreter() {
         Relance.desarmer(this)
         liberer()
-        stopForeground(STOP_FOREGROUND_REMOVE)
-        stopSelf()
     }
 
     // ── Notifications ────────────────────────────────────────────────────────
@@ -651,7 +716,6 @@ class TunnelService : VpnService() {
         private const val CANAL = "tunnel"
         private const val ALERTES = "alertes"
         private const val DNS_DEFAUT = "9.9.9.9"
-        private const val POIGNEE_PERIMEE = 200L
         private const val BASCULE = 45_000L   // ms sans réponse avant le secours
         private const val TIRAGES = 3
 
@@ -678,6 +742,7 @@ class TunnelService : VpnService() {
             Phase.CONNECTE -> R.string.connecte
             Phase.MUET -> R.string.muet
             Phase.SANS_RESEAU -> R.string.sans_reseau
+            Phase.INTERDIT -> R.string.interdit
         }
     }
 }

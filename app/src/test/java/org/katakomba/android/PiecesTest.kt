@@ -23,6 +23,8 @@ class PiecesTest {
         assertEquals("NL", Noms.pays("NL-FREE#12"))
         assertEquals("GB", Noms.pays("uk-lon-wg-302"))
         assertNull(Noms.pays("Maison"))
+        assertNull(Noms.pays("serveur de la maison"))
+        assertEquals("CH", Noms.pays("mon serveur CH"))
         assertNull(Noms.pays("wg-zz-1"))
         assertEquals("\uD83C\uDDEB\uD83C\uDDF7", Noms.drapeau("fr"))
     }
@@ -85,12 +87,26 @@ class PiecesTest {
         assertEquals(4, Circuit.demande("[2001:db8::1]:443")[3].toInt())
     }
 
+    // ── Âge de la poignée de main ──
+    @Test fun poigneeSansHorlogeMurale() {
+        val p = Poignee()
+        assertTrue(!p.fraiche(0, 5_000) && !p.faite)                 // pas encore
+        assertTrue(p.fraiche(1_800_000_000, 10_000) && p.faite)
+        assertTrue(p.fraiche(1_800_000_000, 10_000 + Poignee.PERIMEE - 1))
+        assertTrue(!p.fraiche(1_800_000_000, 10_000 + Poignee.PERIMEE))
+        // L'horloge du téléphone recule d'un an : une nouvelle date reste une nouvelle poignée.
+        assertTrue(p.fraiche(1_768_000_000, 400_000))
+        assertTrue(!p.fraiche(1_768_000_000, 700_000))
+        p.oublier()
+        assertTrue(!p.fraiche(0, 700_001) && !p.faite)
+    }
+
     // ── Réglages de Tor ──
     @Test fun torrc() {
         assertEquals(emptyList<String>(), Options().torrc(null))
         assertEquals(listOf("ReducedConnectionPadding 1"), Options(energie = Energie.ECO).torrc(null))
         val o = Options(paysExclus = setOf("us", "fr", "x\nSocksPort 9050"))
-        assertEquals(listOf("GeoIPFile /g", "ExcludeExitNodes {fr},{us}"), o.torrc("/g"))
+        assertEquals(listOf("GeoIPFile /g", "GeoIPv6File /dev/null", "ExcludeExitNodes {fr},{us}"), o.torrc("/g"))
         assertTrue(o.torrc(null).isEmpty())                     // sans base, Tor refuserait
         // Assez court pour renouveler la session avant qu'elle passe pour morte.
         assertTrue(Energie.entries.all { 120 + Options(energie = it).maintien < 200 })

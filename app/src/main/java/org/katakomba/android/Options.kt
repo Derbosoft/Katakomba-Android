@@ -32,6 +32,9 @@ data class Options(
         val pays = paysExclus.filter { PAYS.matches(it) }.sorted()
         if (pays.isNotEmpty() && geoip != null) {
             add("GeoIPFile $geoip")
+            // Tor situe les relais par leur IPv4.  Base IPv6 vide : sinon il
+            // cherche un fichier absent et annonce, à tort, ne rien pouvoir exclure.
+            add("GeoIPv6File /dev/null")
             add("ExcludeExitNodes " + pays.joinToString(",") { "{$it}" })
         }
     }

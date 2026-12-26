@@ -1,93 +1,78 @@
-# Katakomba pour Android — prototype 0.2
+# Katakomba for Android
 
-Tout le trafic du téléphone passe par WireGuard **à travers Tor**, comme
-[Katakomba](https://github.com/Derbosoft/Katakomba) sous Linux, sans root.
+[Français](README.fr.md) · **[Download the APK](https://github.com/Derbosoft/Katakomba-Android/releases/latest/download/katakomba-android.apk)** · [Releases](https://github.com/Derbosoft/Katakomba-Android/releases)
+
+Sends all of the phone's traffic through WireGuard **inside Tor**, like
+[Katakomba](https://github.com/Derbosoft/Katakomba) on Linux. No root.
 
 ```
-applications ─► tun ─► wireguard-go ─UDP─► pont (Rust) ─► Tor ─► serveur VPN ─► Internet
+apps ─► tun ─► wireguard-go ─UDP─► bridge (Rust) ─► Tor ─► VPN server ─► Internet
 ```
 
-![Écrans de l'application](captures/ecrans.png)
+![App screens](captures/ecrans.png)
 
-- **Serveurs** : autant que voulu, importés d'un fichier `.conf`, d'un QR code
-  filmé ou d'une image de QR code.
-- **Serveur de secours** : passe au suivant après 45 s sans réponse.
-- **Circuit Tor** : latence affichée, changement d'un appui, ou automatique si
-  elle dépasse un seuil.
-- **Réglages** : démarrage avec le téléphone, alerte de coupure, accès au réseau
-  local, batterie ou anonymat, pays de sortie évités.
-- Tuile dans les réglages rapides ; français et anglais.
+- **Servers**: as many as you like, from a `.conf` file, a scanned QR code or a
+  picture of one.
+- **Backup server**: moves to the next one after 45 s without an answer.
+- **Tor circuit**: latency shown, changed with one tap or automatically above a
+  threshold.
+- **Settings**: start with the phone, drop alerts, local network access, battery
+  or anonymity, avoided exit countries.
+- Quick settings tile. English and French.
 
-Reste un prototype : jamais essayé sur un vrai téléphone.
+**Still a prototype**: tested on emulators (GrapheneOS 17 and Android 16), not
+yet on a real phone. Do not rely on it for your safety.
 
-| Pièce | Origine |
-|---|---|
-| Pont WireGuard → Tor | `pont/` de Katakomba, inchangé (sous-module `katakomba/`), OpenSSL lié dans le binaire |
-| Tor | binaire Android officiel du Tor Project, somme SHA-256 figée |
-| WireGuard | `wireguard-go` officiel (`com.wireguard.android:tunnel`) |
-| Service, écrans | `app/`, Kotlin et Jetpack Compose |
-| QR codes | CameraX et ZXing, sur le téléphone, sans service Google |
+## Install
 
-## Construire
+Android 8 or later, 64-bit ARM.
 
-Outils attendus sous `~/Android` (voir `outils/env.sh`) : JDK 21, SDK 37.2,
-NDK 29, Rust 1.100.1 avec les cibles `aarch64-linux-android` et
-`x86_64-linux-android`.
+1. On the phone, open the “Download the APK” link above.
+2. Open the file and allow installation from this source.
+3. Import your provider's WireGuard `.conf` or QR code (Proton, Mullvad, IVPN),
+   then tap the skull.
 
-```bash
-git submodule update --init
-outils/natif.sh arm64-v8a            # téléphones
-outils/natif.sh x86_64               # émulateur
-. outils/env.sh && ./gradlew testDebugUnitTest lintDebug assembleRelease
-adb install -r app/build/outputs/apk/release/app-release.apk
+For updates, [Obtainium](https://github.com/ImranR98/Obtainium) can follow this
+repository: add `https://github.com/Derbosoft/Katakomba-Android`.
+
+SHA-256 fingerprint of the signing certificate, which
+[AppVerifier](https://github.com/soupslurpr/AppVerifier) can check:
+
+```
+org.katakomba.android
+23:F2:6C:04:A1:2F:16:3A:A2:68:E1:A1:6A:30:AD:54:2D:E0:4C:7D:A0:94:E9:07:01:1B:DF:3A:B8:71:4D:7A
 ```
 
-## Fichiers `.conf` acceptés
+**GrapheneOS**: keep the “Network” permission allowed. When it is removed, the
+system tells the app that there is simply no network; Katakomba detects it, says
+so, and keeps traffic blocked.
 
-Mêmes règles que Katakomba : Proton (Stealth), Mullvad (udp-over-tcp), IVPN
-avec les commentaires `# Katakomba-…`. En plus : une adresse `.onion` comme
-`Endpoint`, pour joindre son propre serveur udp-over-tcp.
+## What is blocked, and what is not
 
-## Blocage hors tunnel
+- The tunnel interface opens before Tor and closes last, only when you ask. If
+  Tor, the bridge or WireGuard dies, traffic is dropped, not exposed.
+- IPv6 is blocked entirely.
+- If Android kills the app itself, it restarts within about a minute. Until then
+  only the system settings “Always-on VPN” and “Block connections without VPN”
+  protect you: turn them on.
+- Switching to a server with **another address** (another provider or key), or
+  turning “Local network” on or off, reopens the tunnel: Android lets traffic
+  out for about 15 ms, unless “Block connections without VPN” is on.
+- A connection opened before you tap Connect may finish outside the tunnel.
 
-- Le tun est ouvert avant Tor et fermé en dernier, seulement sur demande : si
-  Tor, le pont ou WireGuard tombe, le trafic est perdu, pas découvert.
-- Pas d'IPv6 dans le tunnel : Android le bloque alors entièrement.
-- Le proxy et le contrôle de Tor sont des sockets Unix privées : aucune autre
-  application ne peut s'en servir.
-- Si Android tue l'application elle-même, elle se relance en une minute
-  environ, téléphone éveillé. D'ici là, seul le réglage système « VPN
-  permanent » + « Bloquer les connexions sans VPN » protège : à activer. Même
-  avec lui, Android laisse sortir des requêtes DNS (mesuré sous Android 16),
-  mais ni TCP, ni ping, ni IPv6.
-- Changer pour un serveur **d'une autre adresse** (autre fournisseur ou autre
-  clé), ou activer « Réseau local », oblige à rouvrir le tunnel. Android laisse
-  alors passer le trafic en clair pendant 15 ms environ (83 paquets sur 26 000,
-  6 changements). Avec « blocage total » : aucun. Entre serveurs de même adresse
-  le tunnel n'est pas rouvert : aucun non plus. Le serveur de secours automatique
-  ne rouvre jamais le tunnel sans le blocage total.
-- Une connexion ouverte avant l'appui sur « Connecter » peut finir hors du
-  tunnel.
+## Known limits
 
-## Essais sur émulateur
+- Never run on a real phone (arm64) or with a real VPN account; battery use not
+  measured.
+- No Tor bridges (obfs4, Snowflake): unusable where Tor is blocked.
+- The log is in French only, and shows the server's address.
 
-```bash
-emulator -avd katakomba &
-outils/banc/serveur.sh /un/dossier/prive   # faux fournisseur derrière un .onion
-outils/fuites.sh                           # deux serveurs de même adresse : Onion et se-got-wg-001 ; capture sur les interfaces physiques
-outils/reseaux.sh 2                        # Wi-Fi ↔ mobile, mode avion
-```
+Build instructions, accepted `.conf` files and test tools are described in the
+[French README](README.fr.md).
 
-Le banc traverse le vrai réseau Tor sans compte VPN. Son débit n'est pas celui
-d'un vrai fournisseur : un service `.onion` compte six relais au lieu de trois.
+## License
 
-## Limites connues
-
-- Jamais lancé sur un vrai téléphone (arm64) ni avec un vrai compte VPN ;
-  batterie et veille profonde non mesurées.
-- Version signée avec la clé de test d'Android : pour essayer, pas pour diffuser.
-- Pas de comptes de fournisseurs gérés par l'application, à la différence de
-  Linux : il faut créer le `.conf` ou le QR code chez le fournisseur.
-- Les configurations sont chiffrées par le Keystore du téléphone : elles ne se
-  retrouvent pas sur un autre appareil.
-- Le journal cite l'adresse du serveur.
+GPL-3.0. Bundled components and their licenses are listed in
+[licences.txt](app/src/main/res/raw/licences.txt) and in the app under
+Settings → Licenses. Independent project, not affiliated with The Tor Project,
+WireGuard or any VPN provider.

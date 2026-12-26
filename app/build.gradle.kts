@@ -1,6 +1,18 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
+}
+
+// Clé de publication, hors du dépôt.  Sans elle, l'APK est signé avec la clé de
+// débogage : bon pour essayer, impossible à installer par-dessus une version publiée.
+val signature = Properties().apply {
+    val f = File(
+        System.getenv("KATAKOMBA_SIGNATURE")
+            ?: (System.getProperty("user.home") + "/Android/cles/signature.properties")
+    )
+    if (f.exists()) f.inputStream().use(::load)
 }
 
 android {
@@ -13,19 +25,27 @@ android {
         applicationId = "org.katakomba.android"
         minSdk = 26
         targetSdk = 36
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.3.0"
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
     }
     buildFeatures { compose = true; buildConfig = true }
+    signingConfigs {
+        if (!signature.isEmpty) create("publication") {
+            storeFile = file(signature.getProperty("fichier"))
+            storePassword = signature.getProperty("motdepasse")
+            keyAlias = signature.getProperty("alias")
+            keyPassword = signature.getProperty("motdepasse")
+        }
+    }
+    // Liste des dépendances, chiffrée pour Google : illisible par l'utilisateur.
+    dependenciesInfo { includeInApk = false; includeInBundle = false }
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard.pro")
-            // Prototype : clé de débogage de ce PC.  Une vraie clé viendra
-            // avec une vraie publication.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("publication") ?: signingConfigs.getByName("debug")
         }
     }
     compileOptions {
