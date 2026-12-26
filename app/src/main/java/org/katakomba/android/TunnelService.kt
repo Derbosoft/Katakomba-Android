@@ -58,6 +58,8 @@ class TunnelService : VpnService() {
     private var debutEcoute = 0L
     private var ronde: ScheduledFuture<*>? = null
     private var attenteTor = 1L               // s, avant de relancer Tor
+    private var progresTor = 0L               // dernière avancée de son démarrage
+    private var patience = PATIENCE
     private var muets = 0
     private var dernierSecours = 0L
     /** Début de l'essai en cours, pour passer au serveur de secours. */
@@ -285,6 +287,7 @@ class TunnelService : VpnService() {
         optionsTor = torOptions()
         val numero = ++numeroTor
         tor.arreter()
+        progresTor = SystemClock.elapsedRealtime()
         Etat.changer { it.copy(bootstrap = 0) }
         if (AccesReseau.interdit()) return interdire()
         attendreTor()
@@ -301,6 +304,20 @@ class TunnelService : VpnService() {
         }
     }
 
+    /**
+     * Au tout premier démarrage, Tor reste parfois coincé vers 60 %, sur un
+     * relais qui n'envoie pas la liste des autres (4 fois sur 74, mesuré), et
+     * attendre n'y fait rien.  Relancé, il reprend où il en était.  Il garde ses
+     * relais d'entrée : en changer à chaque obstacle nuirait à l'anonymat.
+     */
+    private fun debloquerTor() {
+        val maintenant = SystemClock.elapsedRealtime()
+        if (torPret || horsLigne || maintenant - progresTor < patience) return
+        Etat.noter("Tor n'avance plus (${Etat.vue.value.bootstrap} %) : relancé, avec les mêmes relais.")
+        patience = (patience * 2).coerceAtMost(200_000)
+        lancerTor()
+    }
+
     private fun attendreTor() = passer(if (horsLigne) Phase.SANS_RESEAU else Phase.TOR)
 
     /** Autorisation « Network » de GrapheneOS retirée : le trafic reste bloqué,
@@ -313,10 +330,12 @@ class TunnelService : VpnService() {
     }
 
     private fun avancementTor(n: Int) {
+        if (n > Etat.vue.value.bootstrap) progresTor = SystemClock.elapsedRealtime()
         Etat.changer { it.copy(bootstrap = n) }
         if (n < 100 || torPret) return
         torPret = true
         attenteTor = 1
+        patience = PATIENCE
         Etat.noter("Tor est prêt.")
         relier()
     }
@@ -437,6 +456,7 @@ class TunnelService : VpnService() {
             }
             return planifier(if (Etat.regarde) 2 else 30)
         }
+        if (phase == Phase.TOR) debloquerTor()
         if (poste >= 0 && torPret && phase != Phase.SANS_RESEAU) {
             val m = WireGuard.mesurer(poste)
             Etat.changer { it.copy(recus = m.recus, emis = m.emis) }
@@ -718,6 +738,7 @@ class TunnelService : VpnService() {
         private const val DNS_DEFAUT = "9.9.9.9"
         private const val BASCULE = 45_000L   // ms sans réponse avant le secours
         private const val TIRAGES = 3
+        private const val PATIENCE = 25_000L  // ms sans que Tor avance
 
         private fun envoyer(c: Context, action: String?) {
             c.startForegroundService(Intent(c, TunnelService::class.java).setAction(action))
