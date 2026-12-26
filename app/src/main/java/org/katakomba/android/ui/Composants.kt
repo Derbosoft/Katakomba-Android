@@ -164,7 +164,7 @@ fun Embleme(s: Serveur, taille: Dp = 48.dp) = Box(
     val pays = s.pays
     when {
         pays != null -> Text(Noms.drapeau(pays), fontSize = (taille.value * .52f).sp)
-        ".onion" in s.conf.serveur -> Icone(R.drawable.s_layers, Violet, taille * .5f)
+        s.torSeul || ".onion" in s.conf.serveur -> Icone(R.drawable.s_layers, Violet, taille * .5f)
         else -> Icone(R.drawable.s_dns, Violet, taille * .5f)
     }
 }
@@ -172,8 +172,8 @@ fun Embleme(s: Serveur, taille: Dp = 48.dp) = Box(
 /** Le fournisseur, sauf si le nom du serveur le dit déjà. */
 @Composable
 fun Fournisseur(s: Serveur) {
-    val f = Noms.fournisseur(s.conf)
-    if (!s.nom.startsWith(f, ignoreCase = true)) Text(f, color = Discret, fontSize = 13.sp)
+    val f = if (s.torSeul) stringResource(R.string.tor_seul_note) else Noms.fournisseur(s.conf)
+    if (s.torSeul || !s.nom.startsWith(f, ignoreCase = true)) Text(f, color = Discret, fontSize = 13.sp)
 }
 
 /** Grand bouton d'import : une image, un mot. */

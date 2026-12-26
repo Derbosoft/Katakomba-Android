@@ -1,0 +1,31 @@
+# Tor seul, sans VPN : le trafic du tun confié à Tor, connexion par connexion.
+# Aussi peu de dépendances que possible : une pile TCP (smoltcp) et libc.
+[package]
+name = "katakomba-porte"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-only"
+publish = false
+
+[[bin]]
+name = "porte-tor"
+path = "src/main.rs"
+
+[dependencies]
+libc = "0.2"
+
+[dependencies.smoltcp]
+version = "0.14"
+default-features = false
+features = ["std", "medium-ip", "proto-ipv4", "socket-tcp"]
+
+# Une panique arrête le processus : le service le voit et le relance, tun
+# toujours ouvert, donc trafic bloqué.
+[profile.dev]
+panic = "abort"
+
+[profile.release]
+panic = "abort"
+lto = true
+codegen-units = 1
+strip = true

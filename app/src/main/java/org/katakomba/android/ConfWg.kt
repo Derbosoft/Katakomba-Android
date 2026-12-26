@@ -22,6 +22,10 @@ class ConfRefusee(val motifs: List<Motif>) : Exception(motifs.joinToString()) {
     constructor(quoi: Motif.Quoi) : this(listOf(Motif(quoi)))
 }
 
+/** Ce dont un tun est fait : deux serveurs de même forme partagent le même,
+ *  sans qu'il soit rouvert. */
+data class FormeTun(val adresse: String, val dns: List<String>, val mtu: Int)
+
 /**
  * Un fichier .conf WireGuard, contrôlé.  Mêmes règles que `analyser_wg` de
  * Katakomba (validation.py), avec un ajout : l'Endpoint peut être une adresse
@@ -43,8 +47,7 @@ data class ConfWg(
     /** Jamais les clés, même par accident dans un journal. */
     override fun toString() = "ConfWg($emballage, $serveur)"
 
-    /** Un même tun peut servir aux deux serveurs, sans être rouvert. */
-    fun memeTun(autre: ConfWg) = adresse == autre.adresse && dns == autre.dns && mtu == autre.mtu
+    val forme get() = FormeTun(adresse, dns, mtu)
 
     /** Options du pont (voir katakomba/pont/src/main.rs). */
     fun optionsPont(): List<String> = buildList {

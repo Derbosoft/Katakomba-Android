@@ -18,8 +18,12 @@ import android.os.Handler
 import android.os.Looper
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
+import android.system.OsConstants
+import androidx.annotation.RequiresApi
 import java.io.File
 import java.net.DatagramSocket
+import java.net.InetAddress
+import java.net.InetSocketAddress
 import java.util.concurrent.Executors
 import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.ScheduledFuture
@@ -27,6 +31,7 @@ import java.util.concurrent.TimeUnit
 
 /**
  *   applications ──► tun ──► wireguard-go ──UDP──► pont ──► Tor ──► serveur
+ *   sans VPN :       tun ──► porte ──TCP──► Tor ──► Internet
  *
  * Le tun est ouvert en premier et fermé en dernier, et seulement à la demande
  * de l'utilisateur : tant que Tor ou WireGuard n'est pas prêt, le trafic y
@@ -39,6 +44,7 @@ class TunnelService : VpnService() {
     private val fil = Executors.newSingleThreadScheduledExecutor()
     private lateinit var tor: ProcessusTor
     private lateinit var pont: ProcessusPont
+    private lateinit var porte: ProcessusPorte
     private lateinit var reseaux: ConnectivityManager
     private lateinit var annonces: NotificationManager
 
@@ -46,7 +52,7 @@ class TunnelService : VpnService() {
     private var options = Options()
     private var optionsTor = emptyList<String>()
     private var tun: ParcelFileDescriptor? = null
-    private var tunPour: ConfWg? = null       // de quoi `tun` est fait
+    private var tunPour: FormeTun? = null     // de quoi `tun` est fait
     private var tunLocal = false
     private var poste = -1                    // tunnel wireguard-go
     private var portPont = 0
@@ -54,6 +60,9 @@ class TunnelService : VpnService() {
     private var torPret = false
     private var pontPret = false              // à l'écoute de wireguard-go
     private var pontLie = false               // connecté au serveur
+    private var porteLancee = false
+    private var portePrete = false
+    private var numeroPorte = 0
     private var reseau: Network? = null
     private var debutEcoute = 0L
     private var ronde: ScheduledFuture<*>? = null
@@ -82,6 +91,7 @@ class TunnelService : VpnService() {
         val natifs = File(applicationInfo.nativeLibraryDir)
         tor = ProcessusTor(natifs, filesDir)
         pont = ProcessusPont(natifs)
+        porte = ProcessusPorte(natifs, filesDir)
         reseaux = getSystemService(ConnectivityManager::class.java)
         annonces = getSystemService(NotificationManager::class.java)
         annonces.createNotificationChannel(
@@ -209,10 +219,10 @@ class TunnelService : VpnService() {
             arreterWireGuard()
         } else {
             if (tun != null) Etat.noter("Autre adresse : le tunnel est rouvert.")
-            val ouvert = ouvrirTun(s.conf) ?: return false
-            fermerWireGuard()
+            val ouvert = ouvrirTun(s.forme) ?: return false
+            fermerTun()
             tun = ouvert
-            tunPour = s.conf
+            tunPour = s.forme
             tunLocal = options.local
         }
         serveur = s
@@ -224,9 +234,9 @@ class TunnelService : VpnService() {
     }
 
     private fun memeTun(s: Serveur) =
-        tun != null && tunLocal == options.local && tunPour?.memeTun(s.conf) == true
+        tun != null && tunLocal == options.local && tunPour == s.forme
 
-    private fun ouvrirTun(c: ConfWg): ParcelFileDescriptor? {
+    private fun ouvrirTun(c: FormeTun): ParcelFileDescriptor? {
         val b = Builder()
             .setSession(getString(R.string.app))
             .setMtu(c.mtu)
@@ -340,9 +350,9 @@ class TunnelService : VpnService() {
         relier()
     }
 
-    /** Pont et WireGuard, une fois Tor prêt. */
+    /** Pont et WireGuard, ou porte, une fois Tor prêt. */
     private fun relier() {
-        lancerPont()
+        if (serveur!!.torSeul) lancerPorte() else lancerPont()
         if (Etat.vue.value.phase == Phase.INTERDIT) return planifier(5)
         essaiDepuis = SystemClock.elapsedRealtime()
         passer(Phase.POIGNEE)
@@ -424,14 +434,77 @@ class TunnelService : VpnService() {
         plusTard(1) { if (numero == numeroPont && serveur != null) lancerPont() }
     }
 
+    // ── Tor seul ─────────────────────────────────────────────────────────────
+
+    /** Une seule fois par tun : il survit aux relances de Tor. */
+    private fun lancerPorte() {
+        if (AccesReseau.interdit()) return interdire()
+        if (porteLancee) return
+        porteLancee = true
+        val numero = ++numeroPorte
+        porte.lancer(
+            tun!!, tor.socks, if (Build.VERSION.SDK_INT >= 29) ::proprietaire else null,
+            pret = { executer { if (numero == numeroPorte) { portePrete = true; planifier(0) } } },
+            mesure = { m ->
+                executer {
+                    if (numero == numeroPorte) {
+                        Etat.changer { it.copy(recus = m.recus, emis = m.emis, latence = m.latence) }
+                    }
+                }
+            },
+            fin = { code -> executer { if (numero == numeroPorte) porteMorte(code) } },
+        )
+    }
+
+    /** Uid de l'application qui ouvre « source port destination port » ; -1 si
+     *  Android ne le trouve pas. */
+    @RequiresApi(29)
+    private fun proprietaire(c: List<String>): Int = try {
+        fun bout(i: Int) = InetSocketAddress(InetAddress.getByName(c[i]), c[i + 1].toInt())
+        reseaux.getConnectionOwnerUid(OsConstants.IPPROTO_TCP, bout(0), bout(2))
+    } catch (_: RuntimeException) {
+        -1
+    }
+
+    private fun arreterPorte() {
+        numeroPorte++
+        porteLancee = false
+        portePrete = false
+        porte.arreter()
+    }
+
+    private fun porteMorte(code: Int) {
+        Etat.noter("La porte vers Tor s'est arrêtée (code $code).")
+        porteLancee = false
+        portePrete = false
+        if (Etat.vue.value.phase == Phase.CONNECTE) passer(Phase.POIGNEE)
+        val numero = numeroPorte
+        plusTard(1) { if (numero == numeroPorte && serveur?.torSeul == true && torPret) lancerPorte() }
+    }
+
+    /** « Connecté » quand Tor dit avoir un circuit ouvert, sans rien envoyer. */
+    private fun surveillerPorte(phase: Phase) {
+        porte.mesurer()
+        if (tor.circuitOuvert()) {
+            if (phase != Phase.CONNECTE) Etat.noter("Connecté par Tor seul.")
+            muets = 0
+            passer(Phase.CONNECTE)
+        } else if (phase == Phase.CONNECTE && ++muets >= 2) {
+            Etat.noter("Tor n'a plus de circuit.")
+            passer(Phase.MUET)
+        }
+    }
+
     /** Le tun reste ouvert, sans issue. */
     private fun arreterWireGuard() {
         if (poste >= 0) WireGuard.arreter(poste)
         poste = -1
     }
 
-    private fun fermerWireGuard() {
+    private fun fermerTun() {
         arreterWireGuard()
+        arreterPont()                     // d'un VPN à Tor seul, il resterait
+        arreterPorte()
         tun?.close()
         tun = null
     }
@@ -457,7 +530,9 @@ class TunnelService : VpnService() {
             return planifier(if (Etat.regarde) 2 else 30)
         }
         if (phase == Phase.TOR) debloquerTor()
-        if (poste >= 0 && torPret && phase != Phase.SANS_RESEAU) {
+        if (portePrete && torPret && phase != Phase.SANS_RESEAU) {
+            surveillerPorte(phase)
+        } else if (poste >= 0 && torPret && phase != Phase.SANS_RESEAU) {
             val m = WireGuard.mesurer(poste)
             Etat.changer { it.copy(recus = m.recus, emis = m.emis) }
             val fraiche = poignee.fraiche(m.poignee, SystemClock.elapsedRealtime())
@@ -523,6 +598,7 @@ class TunnelService : VpnService() {
         Etat.noter("Nouveau circuit Tor.")
         tor.commander("SIGNAL NEWNYM")
         Etat.changer { it.copy(latence = 0) }
+        if (serveur!!.torSeul) return porte.couper()
         lancerPont()
         essaiDepuis = SystemClock.elapsedRealtime()
         if (Etat.vue.value.phase == Phase.CONNECTE) passer(Phase.POIGNEE)
@@ -633,6 +709,7 @@ class TunnelService : VpnService() {
         ronde?.cancel(false)
         numeroTor++
         if (serveur != null) {
+            lireVerrou()                  // sans tunnel, Android répond toujours non
             try { reseaux.unregisterNetworkCallback(surReseau) } catch (_: IllegalArgumentException) {}
             Etat.noter("Arrêté.")
         }
@@ -641,11 +718,11 @@ class TunnelService : VpnService() {
         reseau = null
         horsLigne = false
         torPret = false
-        arreterPont()
         tor.arreter()
-        fermerWireGuard()
+        fermerTun()
         annonces.cancel(2)
-        Etat.changer { Vue() }
+        // Le « blocage total » d'Android, lui, reste : l'accueil le dit.
+        Etat.changer { Vue(permanent = it.permanent, verrou = it.verrou) }
     }
 
     /** Arrêt voulu ; `liberer` seul laisse l'alarme relancer le tunnel.

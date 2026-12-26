@@ -39,6 +39,19 @@ class PiecesTest {
         assertEquals("ab", Noms.nettoyer(" a\nb\u0000 "))
     }
 
+    // ── Tor seul ──
+    @Test fun torSeulJamaisSansLeVouloir() {
+        val a = Serveur("a", "a", texte)
+        assertNull(Serveurs.choix(emptyList(), null))
+        // Serveur disparu : un autre, ou rien.
+        assertNull(Serveurs.choix(emptyList(), "a"))
+        assertEquals("a", Serveurs.choix(listOf(a), "disparu")!!.id)
+        assertTrue(Serveurs.choix(emptyList(), Serveurs.TOR)!!.torSeul)
+        assertTrue(Serveurs.choix(listOf(a), Serveurs.TOR)!!.torSeul)
+        assertTrue(!a.torSeul && a.forme != Serveurs.torSeul.forme)
+        assertNull(Serveurs.torSeul.pays)
+    }
+
     // ── Routes ──
     @Test fun routesHorsLocal() {
         val routes = Routes.horsLocal()

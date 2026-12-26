@@ -12,6 +12,8 @@
     <string name="interdit_titre">Allow network access</string>
     <string name="interdit_aide">Permissions → Network → Allow</string>
     <string name="alerte_interdit">Network access denied: traffic blocked</string>
+    <string name="bloque_titre">No Internet while off</string>
+    <string name="bloque_aide">Android blocks everything without VPN. Change it here</string>
     <string name="licences">Licenses</string>
     <string name="alerte_coupure">Tunnel down: traffic blocked</string>
     <string name="alerte_retour">Tunnel is back</string>
@@ -21,7 +23,10 @@
     <string name="recu">Received</string>
     <string name="envoye">Sent</string>
     <string name="nouveau_circuit">New Tor circuit</string>
-    <string name="bienvenue">Add your server</string>
+    <string name="trajet_tor">Phone, Tor, Internet</string>
+    <string name="bienvenue">Add your VPN</string>
+    <string name="sans_vpn">No VPN? Use Tor alone</string>
+    <string name="tor_seul_note">Without VPN. Most calls and online games won\'t work</string>
     <string name="scanner">QR code</string>
     <string name="fichier">File</string>
     <string name="qr_image">QR code image</string>

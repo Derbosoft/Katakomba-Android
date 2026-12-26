@@ -3,11 +3,13 @@
 # installée et configurée.  Un générateur émet sans arrêt vers des adresses
 # témoins ; tcpdump écoute les interfaces physiques (wlan0, eth0).
 #
-#   outils/fuites.sh       durée : environ une minute
+#   outils/fuites.sh [tor]     durée : environ une minute
+# « tor » : essaie Tor seul, sans VPN ; « Tor » doit être choisi dans l'application.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 . outils/env.sh
 APP=org.katakomba.android
+MODE=${1:-vpn}
 adb root >/dev/null; adb wait-for-device
 mkdir -p .cache
 
@@ -17,7 +19,8 @@ i=0
 while :; do
   i=$((i+1))
   echo x | nc -w 1 1.1.1.1 80 >/dev/null 2>&1 &
-  echo x | nc -u -w 1 9.9.9.9 4433 >/dev/null 2>&1 &
+  # timeout : ce nc tourne sans fin si le port est annoncé injoignable.
+  echo x | timeout 1 nc -u -w 1 9.9.9.9 4433 >/dev/null 2>&1 &
   ping -c 1 -W 1 8.8.8.8 >/dev/null 2>&1 &
   ping -c 1 -W 1 fuite$i.example.com >/dev/null 2>&1 &
   ping6 -c 1 -W 1 2606:4700:4700::1111 >/dev/null 2>&1 &
@@ -26,8 +29,10 @@ done
 G
 # Pour les bascules : une fuite de quelques ms passerait entre deux salves.
 # Un datagramme par ms, d'un programme compilé (voir debit.c).
-"$ANDROID_NDK_ROOT"/toolchains/llvm/prebuilt/linux-x86_64/bin/x86_64-linux-android26-clang \
-  -O1 -static -o .cache/debit outils/debit.c
+if [ outils/debit.c -nt .cache/debit ]; then
+  "$ANDROID_NDK_ROOT"/toolchains/llvm/prebuilt/linux-x86_64/bin/x86_64-linux-android26-clang \
+    -O1 -static -o .cache/debit outils/debit.c
+fi
 adb push .cache/generateur.sh .cache/debit /data/local/tmp/ >/dev/null
 adb shell chmod 755 /data/local/tmp/debit
 TEMOINS='host 1.1.1.1 or host 8.8.4.4 or host 8.8.8.8 or host 9.9.9.9 or host 2606:4700:4700::1111 or port 53 or port 853'
@@ -52,10 +57,13 @@ toucher() { # expression sur le texte ou la description
   [ -n "$p" ] || { echo "introuvable à l'écran : $1" >&2; return 1; }
   adb shell input tap $p
 }
-bouton() { adb shell am start -W -n $APP/.MainActivity >/dev/null; sleep 1; toucher 'Home|Connexion'; sleep 1
+bouton() { adb shell am start -W -f 0x10008000 -n $APP/.MainActivity >/dev/null; sleep 1; toucher 'Home|Connexion'; sleep 1
   toucher 'Connect|Connecter|Disconnect|Déconnecter'; }
 en_marche() { adb shell pidof libTor.so >/dev/null; }
-poignee() { adb shell "ping -c 1 -W 2 10.64.0.1" >/dev/null 2>&1; }
+poignee() {
+  if [ "$MODE" = tor ]; then adb shell "su 2000 sh -c \"(printf 'GET / HTTP/1.0\r\n\r\n'; sleep 2) | nc -w 5 1.0.0.1 80\"" 2>/dev/null | grep -q HTTP
+  else adb shell "ping -c 1 -W 2 10.64.0.1" >/dev/null 2>&1; fi
+}
 
 if en_marche; then bouton; sleep 3; fi
 adb shell 'su 2000 sh /data/local/tmp/generateur.sh >/dev/null 2>&1 &' 
@@ -73,24 +81,34 @@ capture demarrage                     # Tor démarre, tunnel pas encore établi
 for _ in $(seq 40); do poignee && break; sleep 1; done
 fin_capture
 capture etabli; sleep 8; fin_capture
-# Changement de serveur, aller et retour, entre deux serveurs de même adresse.
-# D'une adresse à l'autre, Android découvre 15 ms sauf « blocage total ».
-toucher 'Servers|Serveurs'; sleep 1
-capture bascule
-adb shell 'su 2000 /data/local/tmp/debit 60 >/dev/null 2>&1 &'
-for _ in 1 2 3; do toucher 'se-got-wg-001'; sleep 1; toucher 'Onion'; sleep 1; done
-adb shell pkill debit || true
-for _ in $(seq 20); do poignee && break; sleep 1; done
-fin_capture
+phases="demarrage etabli bascule tormort"
+if [ "$MODE" = tor ]; then
+  phases="demarrage etabli portemorte tormort"
+  capture portemorte
+  adb shell 'su 2000 /data/local/tmp/debit 60 >/dev/null 2>&1 &'
+  for _ in 1 2 3; do adb shell pkill -9 libportetor.so || true; sleep 3; done
+  adb shell pkill debit || true
+  fin_capture
+else
+  # Changement de serveur, aller et retour, entre deux serveurs de même adresse.
+  # D'une adresse à l'autre, Android découvre 15 ms sauf « blocage total ».
+  toucher 'Servers|Serveurs'; sleep 1
+  capture bascule
+  adb shell 'su 2000 /data/local/tmp/debit 60 >/dev/null 2>&1 &'
+  for _ in 1 2 3; do toucher 'se-got-wg-001'; sleep 1; toucher 'Onion'; sleep 1; done
+  adb shell pkill debit || true
+  for _ in $(seq 20); do poignee && break; sleep 1; done
+  fin_capture
+fi
 capture tormort; adb shell pkill -9 libTor.so; sleep 8; fin_capture
 echo "Tor relancé par l'application : $(en_marche && echo oui || echo non)"
 
 echec=0
-for p in demarrage etabli bascule tormort; do
-  n=$(compter $p "($NOUVEAU) or ($DNS_LOCAL)" | tee .cache/fuites-$p.txt | wc -l)
-  tout=$(compter $p | tee .cache/restes-$p.txt | wc -l)
+for p in $phases; do
+  n=$(compter $p "($NOUVEAU) or ($DNS_LOCAL)" | tee .cache/fuites${ANDROID_SERIAL:-}-$p.txt | wc -l)
+  tout=$(compter $p | tee .cache/restes${ANDROID_SERIAL:-}-$p.txt | wc -l)
   echo "$p : $n émissions hors du tunnel (doit être 0) ; restes d'avant le VPN : $((tout - n))"
-  [ "$n" -eq 0 ] || { echec=1; head -5 .cache/fuites-$p.txt; }
+  [ "$n" -eq 0 ] || { echec=1; head -5 ".cache/fuites${ANDROID_SERIAL:-}-$p.txt"; }
 done
 echo "autres destinations jointes en clair, tunnel établi :"
 for i in wlan0 eth0; do adb shell "tcpdump -n -q -r /data/local/tmp/etabli-$i.pcap 2>/dev/null"; done \

@@ -7,7 +7,11 @@ Tout le trafic du téléphone passe par WireGuard **à travers Tor**, comme
 
 ```
 applications ─► tun ─► wireguard-go ─UDP─► pont (Rust) ─► Tor ─► serveur VPN ─► Internet
+applications ─► tun ─► porte (Rust) ─TCP─► Tor ─► Internet                      sans VPN
 ```
+
+**Pas de VPN ? Tor seul suffit.** Choisir « Tor seul » sur le premier écran, et
+ajouter un VPN plus tard si on en prend un. Voir [Tor seul](#tor-seul).
 
 ![Écrans de l'application](captures/ecrans.png)
 
@@ -30,7 +34,7 @@ Android 8 ou plus récent, puce ARM 64 bits.
 1. Depuis le téléphone, ouvrir le lien « Télécharger l'APK » ci-dessus.
 2. Ouvrir le fichier et accepter l'installation depuis cette source.
 3. Importer le `.conf` ou le QR code WireGuard de son fournisseur (Proton,
-   Mullvad, IVPN), puis appuyer sur le crâne.
+   Mullvad, IVPN), ou choisir « Tor seul », puis appuyer sur le crâne.
 
 Pour les mises à jour, [Obtainium](https://github.com/ImranR98/Obtainium) suit
 ce dépôt : y ajouter `https://github.com/Derbosoft/Katakomba-Android`.
@@ -47,9 +51,29 @@ org.katakomba.android
 système fait croire à l'application que le réseau est absent ; Katakomba le
 détecte, le dit, et garde le trafic bloqué.
 
+GrapheneOS active aussi de lui-même « Bloquer les connexions sans VPN » à la
+première connexion : une fois déconnecté, le téléphone n'a plus Internet du tout.
+L'accueil le dit et mène au réglage.
+
+## Tor seul
+
+- Un circuit Tor par application (Android 10 et plus) : un relais de sortie ne
+  peut pas deviner qu'elles viennent du même téléphone.
+- Les noms de sites sont résolus par Tor, jamais par le téléphone. Les adresses
+  `.onion` marchent dans toute application qui les accepte. Les questions DNS
+  rares (MX, SRV, TXT…) vont à Quad9, à travers Tor.
+- Tor ne transporte que du TCP : l'UDP est refusé. La plupart des appels et des
+  jeux en ligne ne marchent pas.
+- Les sites voient une sortie de Tor : certains la bloquent ou demandent un
+  CAPTCHA. Sans HTTPS, le relais de sortie peut lire ce qui passe.
+- Une application peut toujours vous identifier elle-même, par exemple si vous y
+  êtes connecté. Pour naviguer anonymement, prendre le Navigateur Tor.
+- Katakomba ne passe jamais d'un VPN à Tor seul sans vous.
+
 | Pièce | Origine |
 |---|---|
 | Pont WireGuard → Tor | `pont/` de Katakomba, inchangé (sous-module `katakomba/`), OpenSSL lié dans le binaire |
+| Porte tun → Tor (Tor seul) | `porte/`, Rust, pile TCP [smoltcp](https://github.com/smoltcp-rs/smoltcp) |
 | Tor | binaire Android officiel du Tor Project, somme SHA-256 figée |
 | WireGuard | `wireguard-go` officiel (`com.wireguard.android:tunnel`) |
 | Service, écrans | `app/`, Kotlin et Jetpack Compose |
@@ -106,6 +130,14 @@ emulator -avd katakomba &
 outils/banc/serveur.sh /un/dossier/prive   # faux fournisseur derrière un .onion
 outils/fuites.sh                           # deux serveurs de même adresse : Onion et se-got-wg-001 ; capture sur les interfaces physiques
 outils/reseaux.sh 2                        # Wi-Fi ↔ mobile, mode avion
+outils/fuites.sh tor                       # Tor seul ; « Tor » choisi dans l'application
+```
+
+La porte s'essaie aussi sur PC, sans émulateur ni root :
+
+```bash
+(cd porte && cargo test && cargo build --release)
+unshare -rn outils/essai-porte.py porte/target/release/porte-tor
 ```
 
 Le banc traverse le vrai réseau Tor sans compte VPN. Son débit n'est pas celui

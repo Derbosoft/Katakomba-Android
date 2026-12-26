@@ -3,6 +3,7 @@
 build/
 local.properties
 pont/target/
+porte/target/
 # Binaires produits par outils/natif.sh
 app/src/main/jniLibs/
 app/src/main/assets/geoip

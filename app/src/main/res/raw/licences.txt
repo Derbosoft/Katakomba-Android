@@ -19,9 +19,24 @@ Copyright © 2017-2025 WireGuard LLC. Apache License 2.0 (below).
 Copyright The Android Open Source Project, Google LLC, JetBrains s.r.o. and Kotlin contributors, ZXing authors.
 Apache License 2.0 (below).
 
-# Rust: bibliothèque standard, openssl, openssl-sys, foreign-types, libc, bitflags, cfg-if, addr2line, gimli, miniz_oxide, rustc-demangle
+# Rust: bibliothèque standard, openssl, openssl-sys, foreign-types, libc, bitflags, cfg-if, addr2line, gimli, miniz_oxide, rustc-demangle, heapless, hash32, byteorder, stable_deref_trait
 Copyright 2011-2017 Google Inc., 2013 Jack Lloyd, 2013-2014 Steven Fackler, Alex Crichton, The Rust Project Developers, The foreign-types Developers.
 MIT License and/or Apache License 2.0 (below).
+
+# smoltcp, managed
+https://github.com/smoltcp-rs/smoltcp — 0BSD License
+Copyright (C) smoltcp contributors
+
+Permission to use, copy, modify, and/or distribute this software for
+any purpose with or without fee is hereby granted.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN
+AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT
+OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 # MIT License
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:

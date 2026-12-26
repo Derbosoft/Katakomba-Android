@@ -7,7 +7,11 @@ Sends all of the phone's traffic through WireGuard **inside Tor**, like
 
 ```
 apps ─► tun ─► wireguard-go ─UDP─► bridge (Rust) ─► Tor ─► VPN server ─► Internet
+apps ─► tun ─► gate (Rust) ─TCP─► Tor ─► Internet                        no VPN
 ```
+
+**No VPN? Tor alone works too.** Pick “Use Tor alone” on the first screen, and
+add a VPN later if you get one. See [Tor alone](#tor-alone).
 
 ![App screens](captures/ecrans.png)
 
@@ -30,7 +34,7 @@ Android 8 or later, 64-bit ARM.
 1. On the phone, open the “Download the APK” link above.
 2. Open the file and allow installation from this source.
 3. Import your provider's WireGuard `.conf` or QR code (Proton, Mullvad, IVPN),
-   then tap the skull.
+   or choose “Use Tor alone”, then tap the skull.
 
 For updates, [Obtainium](https://github.com/ImranR98/Obtainium) can follow this
 repository: add `https://github.com/Derbosoft/Katakomba-Android`.
@@ -46,6 +50,24 @@ org.katakomba.android
 **GrapheneOS**: keep the “Network” permission allowed. When it is removed, the
 system tells the app that there is simply no network; Katakomba detects it, says
 so, and keeps traffic blocked.
+
+GrapheneOS also turns on “Block connections without VPN” by itself at the first
+connection: once disconnected, the phone has no Internet at all. The home screen
+says so and links to the setting.
+
+## Tor alone
+
+- Each app gets its own Tor circuit (Android 10 or later), so an exit relay
+  cannot tell that they belong to the same phone.
+- Site names are resolved by Tor, never by the phone. `.onion` addresses work in
+  every app that accepts them. Rare DNS questions (MX, SRV, TXT…) go to Quad9,
+  through Tor.
+- Tor only carries TCP: UDP is refused. Most calls and online games won't work.
+- Sites see a Tor exit: some block it or ask for a CAPTCHA. Without HTTPS, the
+  exit relay can read what goes through.
+- An app can still identify you by itself, for example when you are signed in.
+  For anonymous browsing, use Tor Browser.
+- Katakomba never falls back from a VPN to Tor alone without you.
 
 ## What is blocked, and what is not
 

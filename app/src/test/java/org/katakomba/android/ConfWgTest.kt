@@ -1,6 +1,7 @@
 package org.katakomba.android
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -133,9 +134,9 @@ class ConfWgTest {
     /** Rouvrir le tun laisse passer des paquets : seulement s'il le faut. */
     @Test fun memeTunEntreServeursDUnCompte() {
         val c = ConfWg.lire(conf())
-        assertTrue(c.memeTun(ConfWg.lire(conf(endpoint = "146.70.1.2:51820"))))
-        assertFalse(c.memeTun(ConfWg.lire(conf(adresse = "10.2.0.3/32"))))
-        assertFalse(c.memeTun(ConfWg.lire(conf(dns = "10.2.0.9"))))
-        assertFalse(c.memeTun(ConfWg.lire(conf(interfaceEnPlus = "MTU = 1380"))))
+        assertEquals(c.forme, ConfWg.lire(conf(endpoint = "146.70.1.2:51820")).forme)
+        assertNotEquals(c.forme, ConfWg.lire(conf(adresse = "10.2.0.3/32")).forme)
+        assertNotEquals(c.forme, ConfWg.lire(conf(dns = "10.2.0.9")).forme)
+        assertNotEquals(c.forme, ConfWg.lire(conf(interfaceEnPlus = "MTU = 1380")).forme)
     }
 }

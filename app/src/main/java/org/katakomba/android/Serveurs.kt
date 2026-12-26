@@ -19,6 +19,15 @@ import javax.crypto.spec.GCMParameterSpec
 class Serveur(val id: String, val nom: String, val texte: String) {
     val conf: ConfWg by lazy { ConfWg.lire(texte) }
     val pays: String? get() = Noms.pays(nom)
+    /** Tor seul, sans VPN : `conf` n'a alors pas de sens. */
+    val torSeul get() = id == Serveurs.TOR
+    val forme get() = if (torSeul) FORME_TOR else conf.forme
+
+    private companion object {
+        /** MTU et DNS : ceux de `porte/` (porte.rs, dns.rs).  Adresse prise à
+         *  l'écart des réseaux domestiques courants. */
+        val FORME_TOR = FormeTun("10.111.222.1", listOf("198.18.0.1"), 8500)
+    }
 }
 
 /**
@@ -27,6 +36,9 @@ class Serveur(val id: String, val nom: String, val texte: String) {
  * qui ne quitte pas le téléphone.
  */
 object Serveurs {
+    const val TOR = "tor"
+    val torSeul = Serveur(TOR, "Tor", "")
+
     private const val COFFRE = "AndroidKeyStore"
     private const val ALIAS = "serveurs"
     private const val CHIFFRE = "AES/GCM/NoPadding"
@@ -36,7 +48,13 @@ object Serveurs {
     private val _choisi = MutableStateFlow<String?>(null)
     val choisi: StateFlow<String?> = _choisi
 
-    fun courant(): Serveur? = _liste.value.let { l -> l.find { it.id == _choisi.value } ?: l.firstOrNull() }
+    fun courant(): Serveur? = choix(_liste.value, _choisi.value)
+
+    /** Tor seul ne vient jamais de lui-même : sans serveur et sans ce choix,
+     *  rien.  Perdre son VPN ne doit pas changer en silence ce que voient les
+     *  sites. */
+    fun choix(liste: List<Serveur>, choisi: String?): Serveur? =
+        if (choisi == TOR) torSeul else liste.find { it.id == choisi } ?: liste.firstOrNull()
 
     /** Le premier serveur qui convient après `s`, en boucle, ou null. */
     fun suivant(s: Serveur, convient: (Serveur) -> Boolean): Serveur? {

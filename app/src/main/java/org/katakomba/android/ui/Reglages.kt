@@ -92,6 +92,7 @@ fun Reglages(vue: Vue, o: Options, pays: () -> Unit, journal: () -> Unit, licenc
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Titre(R.string.reglages)
+        val torSeul = Serveurs.choisi.collectAsState().value == Serveurs.TOR
         Blocage(vue)
         Bloc {
             Interrupteur(R.drawable.s_bolt, Orange, stringResource(R.string.r_demarrage), o.demarrage) { v ->
@@ -100,11 +101,12 @@ fun Reglages(vue: Vue, o: Options, pays: () -> Unit, journal: () -> Unit, licenc
             Interrupteur(R.drawable.s_notifications_active, Cyan, stringResource(R.string.r_prevenir), o.prevenir) { v ->
                 changer(true) { it.copy(prevenir = v) }
             }
+            // Tor seul : pas de serveur, donc ni secours ni circuit à lui choisir.
             // Sans blocage total, pas de secours vers un serveur d'une autre adresse.
             val liste by Serveurs.liste.collectAsState()
             val limite = o.bascule && !vue.verrou && vue.phase != Phase.ARRETE &&
-                liste.any { !it.conf.memeTun(liste.first().conf) }
-            Interrupteur(
+                liste.any { it.forme != liste.first().forme }
+            if (!torSeul) Interrupteur(
                 R.drawable.s_swap_horiz, Vert, stringResource(R.string.r_bascule), o.bascule,
                 if (limite) stringResource(R.string.r_bascule_limite) else null,
             ) { v -> changer(true) { it.copy(bascule = v) } }
@@ -113,7 +115,7 @@ fun Reglages(vue: Vue, o: Options, pays: () -> Unit, journal: () -> Unit, licenc
                 if (o.local && vue.verrou) stringResource(R.string.r_local_verrou) else null,
             ) { v -> changer(true) { it.copy(local = v) } }
         }
-        Bloc {
+        if (!torSeul) Bloc {
             Ligne(R.drawable.s_speed, Cyan, stringResource(R.string.r_vitesse), note = stringResource(R.string.r_vitesse_note))
             Choix(
                 listOf(0, 1500, 1000, 600), o.latenceMax, { v -> changer(true) { it.copy(latenceMax = v) } },

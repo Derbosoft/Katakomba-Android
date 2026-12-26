@@ -2,6 +2,7 @@
 # Prépare les binaires natifs d'une architecture dans app/src/main/jniLibs :
 #   libTor.so     Tor pour Android, binaire officiel du Tor Project (somme figée)
 #   libpontwg.so  le pont WireGuard → Tor de Katakomba, compilé ici
+#   libportetor.so  « Tor seul », sans VPN (porte/), compilé ici
 # Ce sont des exécutables ; Android n'installe et ne laisse lancer que les
 # fichiers nommés lib*.so.
 #
@@ -39,11 +40,15 @@ c=${cible//-/_}; C=${c^^}
 export "CC_$c=$cible$API-clang" "AR_$c=llvm-ar" "RANLIB_$c=llvm-ranlib"
 export RUSTFLAGS="--remap-path-prefix=$CARGO_HOME=/cargo --remap-path-prefix=$RUSTUP_HOME=/rustup --remap-path-prefix=$PWD=/src"
 export "CARGO_TARGET_${C}_LINKER=$llvm/$cible$API-clang"
-verrou=--locked; [ -f pont/Cargo.lock ] || verrou=
-(cd pont && cargo build -q --release $verrou --target "$cible" --target-dir "target/$1")
-cp "pont/target/$1/$cible/release/pont-wg" "$sortie/libpontwg.so"
+construire() { # dossier, programme, nom dans l'APK
+  (cd "$1" && cargo build -q --release --locked --target "$cible" --target-dir "target/$abi")
+  cp "$1/target/$abi/$cible/release/$2" "$sortie/$3"
+}
+abi=$1
+construire pont pont-wg libpontwg.so
+construire porte porte-tor libportetor.so
 chmod 755 "$sortie"/lib*.so
-if grep -aq "$HOME" "$sortie/libpontwg.so"; then
-  echo "libpontwg.so contient encore des chemins de ce PC" >&2; exit 1
+if grep -aq "$HOME" "$sortie"/lib{pontwg,portetor}.so; then
+  echo "un programme contient encore des chemins de ce PC" >&2; exit 1
 fi
 ls -l "$sortie"

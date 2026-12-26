@@ -25,8 +25,8 @@ android {
         applicationId = "org.katakomba.android"
         minSdk = 26
         targetSdk = 36
-        versionCode = 4
-        versionName = "0.3.1"
+        versionCode = 5
+        versionName = "0.4.0"
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
     }
     buildFeatures { compose = true; buildConfig = true }
@@ -59,7 +59,7 @@ android {
             useLegacyPackaging = true
             // wg et wg-quick : pour téléphones rootés, inutiles ici.
             excludes += listOf("**/libwg.so", "**/libwg-quick.so")
-            keepDebugSymbols += listOf("**/libTor.so", "**/libpontwg.so")
+            keepDebugSymbols += listOf("**/libTor.so", "**/libpontwg.so", "**/libportetor.so")
         }
     }
     lint { abortOnError = true }

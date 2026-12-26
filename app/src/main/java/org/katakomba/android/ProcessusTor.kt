@@ -61,19 +61,27 @@ class ProcessusTor(private val natifs: File, private val dossier: File) {
     }
 
     /** Envoie des commandes au port de contrôle ; vrai si toutes acceptées. */
-    fun commander(vararg commandes: String): Boolean = try {
+    fun commander(vararg commandes: String) = demander(*commandes) != null
+
+    fun circuitOuvert() =
+        demander("GETINFO status/circuit-established")?.endsWith("circuit-established=1") == true
+
+    /** Première ligne de la dernière réponse, ou null si une commande échoue. */
+    private fun demander(vararg commandes: String): String? = try {
         LocalSocket().use { s ->
             s.connect(LocalSocketAddress(controle.path, LocalSocketAddress.Namespace.FILESYSTEM))
             s.soTimeout = 5000
             val lecteur = s.inputStream.bufferedReader()
             val cle = temoin.readBytes().joinToString("") { "%02X".format(it) }
-            (listOf("AUTHENTICATE $cle") + commandes).all { c ->
+            var reponse: String? = null
+            for (c in listOf("AUTHENTICATE $cle") + commandes) {
                 s.outputStream.write("$c\r\n".toByteArray())
-                lecteur.readLine()?.startsWith("250") == true
+                reponse = lecteur.readLine()?.takeIf { it.startsWith("250") } ?: return@use null
             }
+            reponse
         }
     } catch (_: java.io.IOException) {
-        false
+        null
     }
 
     fun arreter() {

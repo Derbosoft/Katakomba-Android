@@ -84,20 +84,20 @@ fun couleur(p: Phase) = when (p) {
 @Composable
 fun Accueil(
     vue: Vue, interdit: Boolean, serveur: Serveur?, basculer: () -> Unit, circuit: () -> Unit,
-    serveurs: () -> Unit, scanner: () -> Unit, fichier: () -> Unit,
+    serveurs: () -> Unit, scanner: () -> Unit, fichier: () -> Unit, torSeul: () -> Unit,
 ) = BoxWithConstraints(Modifier.fillMaxSize()) {
     // Centré quand tout tient, défilant sur un petit écran ou en grand texte.
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).heightIn(min = maxHeight)
             .padding(horizontal = 20.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
-    ) { Contenu(vue, interdit, serveur, basculer, circuit, serveurs, scanner, fichier) }
+    ) { Contenu(vue, interdit, serveur, basculer, circuit, serveurs, scanner, fichier, torSeul) }
 }
 
 @Composable
 private fun ColumnScope.Contenu(
     vue: Vue, interdit: Boolean, serveur: Serveur?, basculer: () -> Unit, circuit: () -> Unit,
-    serveurs: () -> Unit, scanner: () -> Unit, fichier: () -> Unit,
+    serveurs: () -> Unit, scanner: () -> Unit, fichier: () -> Unit, torSeul: () -> Unit,
 ) {
     if (serveur == null) {
         Image(painterResource(R.drawable.embleme), null, Modifier.size(220.dp))
@@ -107,6 +107,13 @@ private fun ColumnScope.Contenu(
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Tuile(R.drawable.s_qr_code_scanner, R.string.scanner, Cyan, Modifier.weight(1f), scanner)
             Tuile(R.drawable.s_folder_open, R.string.fichier, Violet, Modifier.weight(1f), fichier)
+        }
+        Spacer(Modifier.height(12.dp))
+        Bloc(Modifier.clickable(role = Role.Button, onClick = torSeul)) {
+            Ligne(
+                R.drawable.s_layers, Vert, stringResource(R.string.sans_vpn),
+                note = stringResource(R.string.tor_seul_note),
+            ) { Icone(R.drawable.s_chevron_right, Discret) }
         }
         return
     }
@@ -130,6 +137,10 @@ private fun ColumnScope.Contenu(
     Spacer(Modifier.height(14.dp))
     if (interdit || vue.phase == Phase.INTERDIT) {
         ReseauInterdit()
+        Spacer(Modifier.height(14.dp))
+    }
+    if (vue.phase == Phase.ARRETE && vue.verrou) {
+        InternetBloque()
         Spacer(Modifier.height(14.dp))
     }
     AnimatedVisibility(vue.phase == Phase.CONNECTE) {
@@ -167,6 +178,19 @@ private fun ReseauInterdit() {
     }
 }
 
+/** « Bloquer les connexions sans VPN » est actif, d'office sous GrapheneOS :
+ *  déconnecté, le téléphone n'a plus Internet du tout. */
+@Composable
+private fun InternetBloque() {
+    val c = LocalContext.current
+    Bloc(Modifier.clickable(role = Role.Button) { c.ouvrir(Settings.ACTION_VPN_SETTINGS, null) }) {
+        Ligne(
+            R.drawable.s_shield_lock, Orange, stringResource(R.string.bloque_titre),
+            note = stringResource(R.string.bloque_aide),
+        ) { Icone(R.drawable.s_chevron_right, Discret) }
+    }
+}
+
 /** Téléphone → Tor → serveur → Internet : chaque étape s'allume à son tour. */
 @Composable
 private fun Trajet(vue: Vue, serveur: Serveur) {
@@ -176,7 +200,7 @@ private fun Trajet(vue: Vue, serveur: Serveur) {
         Phase.POIGNEE, Phase.MUET -> 2
         Phase.CONNECTE -> 4
     }
-    val description = stringResource(R.string.trajet)
+    val description = stringResource(if (serveur.torSeul) R.string.trajet_tor else R.string.trajet)
     Row(
         Modifier.fillMaxWidth().widthIn(max = 420.dp).semantics { contentDescription = description },
         verticalAlignment = Alignment.CenterVertically,
@@ -185,9 +209,11 @@ private fun Trajet(vue: Vue, serveur: Serveur) {
         Noeud(R.drawable.s_smartphone, etapes >= 1, teinte)
         Lien(etapes >= 2, etapes == 1, teinte)
         Noeud(R.drawable.s_layers, etapes >= 2, teinte)
-        Lien(etapes >= 3, etapes == 2, teinte)
-        Noeud(R.drawable.s_dns, etapes >= 3, teinte, serveur.pays?.let(Noms::drapeau))
-        Lien(etapes >= 4, false, teinte)
+        if (!serveur.torSeul) {
+            Lien(etapes >= 3, etapes == 2, teinte)
+            Noeud(R.drawable.s_dns, etapes >= 3, teinte, serveur.pays?.let(Noms::drapeau))
+        }
+        Lien(etapes >= 4, serveur.torSeul && etapes == 2, teinte)
         Noeud(R.drawable.s_public, etapes >= 4, teinte)
     }
 }

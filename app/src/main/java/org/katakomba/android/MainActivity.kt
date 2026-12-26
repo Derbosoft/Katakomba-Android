@@ -157,6 +157,10 @@ class MainActivity : ComponentActivity() {
 
     private fun conclure(ajoutes: Int, motifs: List<String>) {
         if (motifs.isNotEmpty()) refus = motifs.distinct()
+        // Premier VPN, alors que Tor seul est en service : il prend la suite.
+        if (ajoutes > 0 && Etat.vue.value.serveur == Serveurs.TOR && Serveurs.courant()?.torSeul == false) {
+            TunnelService.appliquer(this)
+        }
         if (ecran == Ecran.SCANNER || ajoutes > 0) {
             // Premier serveur : retour au bouton de connexion.
             ecran = if (Serveurs.liste.value.size <= 1) Ecran.ACCUEIL else Ecran.SERVEURS
@@ -171,7 +175,9 @@ class MainActivity : ComponentActivity() {
         val liste by Serveurs.liste.collectAsState()
         val choisi by Serveurs.choisi.collectAsState()
         val options by Options.courantes.collectAsState()
-        val courant = liste.find { it.id == choisi } ?: liste.firstOrNull()
+        val courant = Serveurs.choix(liste, choisi)
+        // En service, peut-être un serveur de secours.
+        val enService = vue.serveur?.let { id -> if (id == Serveurs.TOR) Serveurs.torSeul else liste.find { it.id == id } }
         refus?.let { Refus(it) }
         when (ecran) {
             Ecran.SCANNER -> {
@@ -206,9 +212,10 @@ class MainActivity : ComponentActivity() {
                         vue, options, { ecran = Ecran.PAYS }, { ecran = Ecran.JOURNAL }, { ecran = Ecran.LICENCES },
                     )
                     else -> Accueil(
-                        vue, interdit, liste.find { it.id == vue.serveur } ?: courant, ::basculer,
+                        vue, interdit, enService ?: courant, ::basculer,
                         { TunnelService.nouveauCircuit(this@MainActivity) }, { ecran = Ecran.SERVEURS },
                         { ecran = Ecran.SCANNER }, ::choisirFichiers,
+                        { Serveurs.choisir(this@MainActivity, Serveurs.TOR) },
                     )
                 }
             }
