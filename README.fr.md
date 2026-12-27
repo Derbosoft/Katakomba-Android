@@ -24,7 +24,7 @@ ajouter un VPN plus tard si on en prend un. Voir [Tor seul](#tor-seul).
   local, batterie ou anonymat, pays de sortie évités.
 - Tuile dans les réglages rapides ; français et anglais.
 
-**Reste un prototype** : essayé sur émulateur (GrapheneOS 17 et Android 16),
+**Reste un prototype** : essayé sur émulateur (Android 8 à 16, GrapheneOS 17),
 jamais encore sur un vrai téléphone. N'y confiez pas votre sécurité.
 
 ## Installer
@@ -106,6 +106,12 @@ avec les commentaires `# Katakomba-…`. En plus : une adresse `.onion` comme
 
 - Le tun est ouvert avant Tor et fermé en dernier, seulement sur demande : si
   Tor, le pont ou WireGuard tombe, le trafic est perdu, pas découvert.
+- Android 14 oublie l'autorisation VPN si le téléphone s'éteint brutalement peu
+  après qu'elle a été donnée : l'application ne démarre plus avec lui, il faut
+  l'ouvrir et se reconnecter. Un redémarrage normal ne pose pas ce problème.
+- De temps en temps, Android demande au DNS du réseau Wi-Fi ou mobile s'il sait
+  chiffrer (« DNS privé », port 853). C'est le système, pas une application ; la
+  demande ne contient aucun nom de site, et aucun VPN ne peut la retenir.
 - Pas d'IPv6 dans le tunnel : Android le bloque alors entièrement.
 - Le proxy et le contrôle de Tor sont des sockets Unix privées : aucune autre
   application ne peut s'en servir.
@@ -132,6 +138,10 @@ outils/fuites.sh                           # deux serveurs de même adresse : On
 outils/reseaux.sh 2                        # Wi-Fi ↔ mobile, mode avion
 outils/fuites.sh tor                       # Tor seul ; « Tor » choisi dans l'application
 ```
+
+`outils/essai-versions.py` crée un émulateur neuf pour une version d'Android et
+y déroule tout seul le parcours complet : première connexion, relais muet,
+processus tués, réseau coupé, import, tuile, redémarrage.
 
 La porte s'essaie aussi sur PC, sans émulateur ni root :
 

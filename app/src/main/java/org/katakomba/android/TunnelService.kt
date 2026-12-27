@@ -69,6 +69,9 @@ class TunnelService : VpnService() {
     private var attenteTor = 1L               // s, avant de relancer Tor
     private var progresTor = 0L               // dernière avancée de son démarrage
     private var patience = PATIENCE
+    /** Relais muets, écartés le temps du démarrage : identité, adresses. */
+    private val evites = mutableMapOf<String, List<String>>()
+    private var recusTor = 0L
     private var muets = 0
     private var dernierSecours = 0L
     /** Début de l'essai en cours, pour passer au serveur de secours. */
@@ -298,13 +301,14 @@ class TunnelService : VpnService() {
         val numero = ++numeroTor
         tor.arreter()
         progresTor = SystemClock.elapsedRealtime()
+        recusTor = 0
         Etat.changer { it.copy(bootstrap = 0) }
         if (AccesReseau.interdit()) return interdire()
         attendreTor()
         Etat.noter("Démarrage de Tor.")
         try {
             tor.lancer(
-                optionsTor,
+                if (evites.isEmpty()) optionsTor else optionsTor + ProcessusTor.eviter(evites.values.flatten()),
                 avancement = { n -> executer { if (numero == numeroTor) avancementTor(n) } },
                 fin = { code -> executer { if (numero == numeroTor) torMort(code) } },
             )
@@ -315,16 +319,34 @@ class TunnelService : VpnService() {
     }
 
     /**
-     * Au tout premier démarrage, Tor reste parfois coincé vers 60 %, sur un
-     * relais qui n'envoie pas la liste des autres (4 fois sur 74, mesuré), et
-     * attendre n'y fait rien.  Relancé, il reprend où il en était.  Il garde ses
-     * relais d'entrée : en changer à chaque obstacle nuirait à l'anonymat.
+     * Un relais d'entrée qui ne répond pas fige le démarrage de Tor 142 s
+     * (mesuré), le temps que sa connexion expire.  On le lui fait sauter au bout
+     * de 8 s : il prend le suivant de sa propre liste, comme il l'aurait fait,
+     * et retrouve celui-ci une fois prêt.  Trois au plus, car sans vrai réseau
+     * tous sont muets, et en écarter davantage en ferait tirer de nouveaux :
+     * nuisible à l'anonymat.
+     *
+     * Tor est relancé à chaque fois : en marche, il attend parfois 50 s avant de
+     * redemander ce que le relais muet n'a pas envoyé.
      */
     private fun debloquerTor() {
         val maintenant = SystemClock.elapsedRealtime()
-        if (torPret || horsLigne || maintenant - progresTor < patience) return
+        if (torPret || horsLigne) return
+        // Réseau lent : l'annuaire arrive, sans que le pourcentage bouge.
+        val recus = tor.recus()
+        if (recus - recusTor > 2048) progresTor = maintenant
+        recusTor = maxOf(recus, recusTor)
+        if (maintenant - progresTor < SILENCE) return
+        val muets = if (evites.size < 3) tor.relaisMuets().filterKeys { it !in evites } else emptyMap()
+        if (muets.isNotEmpty()) {
+            evites += muets.entries.take(3 - evites.size).map { it.toPair() }
+            Etat.noter("Un relais ne répond pas à Tor : suivant.")
+            return lancerTor()
+        }
+        if (maintenant - progresTor < patience) return
         Etat.noter("Tor n'avance plus (${Etat.vue.value.bootstrap} %) : relancé, avec les mêmes relais.")
         patience = (patience * 2).coerceAtMost(200_000)
+        if (evites.size == 3) evites.clear()
         lancerTor()
     }
 
@@ -344,6 +366,8 @@ class TunnelService : VpnService() {
         Etat.changer { it.copy(bootstrap = n) }
         if (n < 100 || torPret) return
         torPret = true
+        if (evites.isNotEmpty()) tor.rappelerTous()
+        evites.clear()
         attenteTor = 1
         patience = PATIENCE
         Etat.noter("Tor est prêt.")
@@ -707,6 +731,8 @@ class TunnelService : VpnService() {
 
     private fun liberer() {
         ronde?.cancel(false)
+        evites.clear()
+        patience = PATIENCE
         numeroTor++
         if (serveur != null) {
             lireVerrou()                  // sans tunnel, Android répond toujours non
@@ -815,7 +841,8 @@ class TunnelService : VpnService() {
         private const val DNS_DEFAUT = "9.9.9.9"
         private const val BASCULE = 45_000L   // ms sans réponse avant le secours
         private const val TIRAGES = 3
-        private const val PATIENCE = 25_000L  // ms sans que Tor avance
+        private const val SILENCE = 8_000L    // ms sans que Tor avance
+        private const val PATIENCE = 12_000L  // sans relais muet, avant de le relancer
 
         private fun envoyer(c: Context, action: String?) {
             c.startForegroundService(Intent(c, TunnelService::class.java).setAction(action))

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Cherche des fuites sur un émulateur (image AOSP, adb root), application
 # installée et configurée.  Un générateur émet sans arrêt vers des adresses
-# témoins ; tcpdump écoute les interfaces physiques (wlan0, eth0).
+# témoins ; tcpdump écoute les interfaces physiques.
 #
 #   outils/fuites.sh [tor]     durée : environ une minute
 # « tor » : essaie Tor seul, sans VPN ; « Tor » doit être choisi dans l'application.
@@ -10,6 +10,7 @@ cd "$(dirname "$0")/.."
 . outils/env.sh
 APP=org.katakomba.android
 MODE=${1:-vpn}
+INTERFACES='wlan0 eth0 radio0'      # radio0 : réseau mobile avant Android 10
 adb root >/dev/null; adb wait-for-device
 mkdir -p .cache
 
@@ -37,16 +38,19 @@ adb push .cache/generateur.sh .cache/debit /data/local/tmp/ >/dev/null
 adb shell chmod 755 /data/local/tmp/debit
 TEMOINS='host 1.1.1.1 or host 8.8.4.4 or host 8.8.8.8 or host 9.9.9.9 or host 2606:4700:4700::1111 or port 53 or port 853'
 
-capture() { adb shell "pkill tcpdump; for i in wlan0 eth0; do tcpdump -i \$i -n -U -w /data/local/tmp/$1-\$i.pcap >/dev/null 2>&1 & done; sleep 1"; }
+capture() { adb shell "pkill tcpdump; for i in $INTERFACES; do tcpdump -i \$i -n -U -w /data/local/tmp/$1-\$i.pcap >/dev/null 2>&1 & done; sleep 1"; }
 fin_capture() { adb shell 'pkill -INT tcpdump; sleep 1' || true; }
 # Une fuite est une émission nouvelle : ping, datagramme, ouverture TCP (SYN)
 # partant du téléphone.  Le reste (réponses en vol, fin d'une connexion ouverte
 # avant le VPN) est compté à part, et affiché.
-NOUVEAU="(src net 10.0.2.0/24 or src net fec0::/16) and not dst net 10.0.2.0/24 and (icmp or icmp6 or udp or tcp[tcpflags] & (tcp-syn|tcp-ack) == tcp-syn)"
-DNS_LOCAL="src net 10.0.2.0/24 and dst net 10.0.2.0/24 and dst port 53"
+# Selon la version, l'émulateur est en 10.0.2.x ou 192.168.232.x : c'est la
+# destination qui compte, d'où que parte le paquet.
+VERS="dst host 1.1.1.1 or dst host 8.8.4.4 or dst host 8.8.8.8 or dst host 9.9.9.9 or dst host 2606:4700:4700::1111 or dst port 53 or dst port 853"
+# Écarté : netd (Android) qui essaie le « DNS privé » du réseau, sans aucun nom.
+NOUVEAU="($VERS) and not (dst host 10.0.2.3 and tcp dst port 853) and (icmp or icmp6 or udp or tcp[tcpflags] & (tcp-syn|tcp-ack) == tcp-syn)"
 compter() { # phase [filtre en plus]
-  for i in wlan0 eth0; do
-    adb shell "tcpdump -n -r /data/local/tmp/$1-$i.pcap '($TEMOINS)${2:+ and ($2)}' 2>/dev/null"
+  for i in $INTERFACES; do
+    adb shell "tcpdump -n -r /data/local/tmp/$1-$i.pcap '($TEMOINS)${2:+ and ($2)}' 2>/dev/null" || true   # interface absente de certaines versions
   done
 }
 toucher() { # expression sur le texte ou la description
@@ -70,7 +74,7 @@ adb shell 'su 2000 sh /data/local/tmp/generateur.sh >/dev/null 2>&1 &'
 trap 'adb shell "pkill -f generateur.sh; pkill debit; pkill tcpdump" || true' EXIT
 
 capture temoin; sleep 5; fin_capture
-n=$(compter temoin "($NOUVEAU) or ($DNS_LOCAL)" | wc -l)
+n=$(compter temoin "$NOUVEAU" | wc -l)
 echo "témoin, sans VPN : $n paquets vus (doit être > 0)"
 [ "$n" -gt 0 ] || exit 1
 
@@ -105,12 +109,12 @@ echo "Tor relancé par l'application : $(en_marche && echo oui || echo non)"
 
 echec=0
 for p in $phases; do
-  n=$(compter $p "($NOUVEAU) or ($DNS_LOCAL)" | tee .cache/fuites${ANDROID_SERIAL:-}-$p.txt | wc -l)
+  n=$(compter $p "$NOUVEAU" | tee .cache/fuites${ANDROID_SERIAL:-}-$p.txt | wc -l)
   tout=$(compter $p | tee .cache/restes${ANDROID_SERIAL:-}-$p.txt | wc -l)
   echo "$p : $n émissions hors du tunnel (doit être 0) ; restes d'avant le VPN : $((tout - n))"
   [ "$n" -eq 0 ] || { echec=1; head -5 ".cache/fuites${ANDROID_SERIAL:-}-$p.txt"; }
 done
 echo "autres destinations jointes en clair, tunnel établi :"
-for i in wlan0 eth0; do adb shell "tcpdump -n -q -r /data/local/tmp/etabli-$i.pcap 2>/dev/null"; done \
+for i in $INTERFACES; do adb shell "tcpdump -n -q -r /data/local/tmp/etabli-$i.pcap 2>/dev/null" || true; done \
   | grep -oE '> [0-9a-f.:]+' | sort | uniq -c | sort -rn | head -8
 exit $echec

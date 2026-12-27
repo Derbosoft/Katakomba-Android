@@ -124,4 +124,21 @@ class PiecesTest {
         // Assez court pour renouveler la session avant qu'elle passe pour morte.
         assertTrue(Energie.entries.all { 120 + Options(energie = it).maintien < 200 })
     }
+
+    /** Écarter la seule IPv4 ne suffit pas : Tor rappelle le relais en IPv6. */
+    @Test fun relaisMuet() {
+        val r = """
+            250+ns/id/A3435BE1272602474323D13E1AB4A823F64103AE=
+            r exemple o0Nb4ScmAkdDI9E+GrSoI/ZBA64 AAAAAAAAAAAAAAAAAAAAAAAAAAA 2038-01-01 00:00:00 192.0.2.7 9300 0
+            a [2001:db8::7d77]:9300
+            s Fast Guard Running Stable Valid
+            .
+            250 OK
+        """.trimIndent()
+        assertEquals(
+            "ReachableAddresses reject 192.0.2.7:*, reject [2001:db8::7d77]:*, accept *:*",
+            ProcessusTor.eviter(ProcessusTor.adresses(r)),
+        )
+        assertEquals(emptyList<String>(), ProcessusTor.adresses("552 Unrecognized key"))
+    }
 }

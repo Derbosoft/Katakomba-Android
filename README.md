@@ -24,7 +24,7 @@ add a VPN later if you get one. See [Tor alone](#tor-alone).
   or anonymity, avoided exit countries.
 - Quick settings tile. English and French.
 
-**Still a prototype**: tested on emulators (GrapheneOS 17 and Android 16), not
+**Still a prototype**: tested on emulators (Android 8 to 16, GrapheneOS 17), not
 yet on a real phone. Do not rely on it for your safety.
 
 ## Install

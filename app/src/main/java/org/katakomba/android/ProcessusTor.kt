@@ -66,19 +66,42 @@ class ProcessusTor(private val natifs: File, private val dossier: File) {
     fun circuitOuvert() =
         demander("GETINFO status/circuit-established")?.endsWith("circuit-established=1") == true
 
+    /** Relais que Tor appelle et qui ne répondent pas : identité et adresses. */
+    fun relaisMuets(): Map<String, List<String>> =
+        MUET.findAll(lire("GETINFO orconn-status")).map { it.groupValues[1] }.associateWith { id ->
+            adresses(lire("GETINFO ns/id/$id"))
+        }.filterValues { it.isNotEmpty() }
+
+    /** Fin de l'effet d'[eviter]. */
+    fun rappelerTous() = commander("RESETCONF ReachableAddresses")
+
+    /** Octets reçus depuis le lancement ; -1 si Tor ne répond pas. */
+    fun recus() = lire("GETINFO traffic/read").substringAfter("traffic/read=", "")
+        .lineSequence().first().toLongOrNull() ?: -1
+
     /** Première ligne de la dernière réponse, ou null si une commande échoue. */
-    private fun demander(vararg commandes: String): String? = try {
+    private fun demander(vararg commandes: String) =
+        dialoguer { envoyer -> commandes.map { envoyer(it).takeIf { r -> r.startsWith("250") } ?: return@dialoguer null }.last() }
+
+    /** Réponse entière à une question, vide si elle échoue. */
+    private fun lire(question: String) = dialoguer { envoyer ->
+        val lignes = mutableListOf(envoyer(question))
+        while (lignes.last().getOrNull(3) != ' ' || !lignes.last().take(3).all(Char::isDigit)) lignes += envoyer(null)
+        lignes.joinToString("\n")
+    }.orEmpty()
+
+    /** `envoyer(null)` lit la ligne suivante sans rien demander. */
+    private fun <T> dialoguer(faire: (envoyer: (String?) -> String) -> T?): T? = try {
         LocalSocket().use { s ->
             s.connect(LocalSocketAddress(controle.path, LocalSocketAddress.Namespace.FILESYSTEM))
             s.soTimeout = 5000
             val lecteur = s.inputStream.bufferedReader()
             val cle = temoin.readBytes().joinToString("") { "%02X".format(it) }
-            var reponse: String? = null
-            for (c in listOf("AUTHENTICATE $cle") + commandes) {
-                s.outputStream.write("$c\r\n".toByteArray())
-                reponse = lecteur.readLine()?.takeIf { it.startsWith("250") } ?: return@use null
+            val envoyer = { c: String? ->
+                if (c != null) s.outputStream.write("$c\r\n".toByteArray())
+                lecteur.readLine() ?: throw java.io.EOFException()
             }
-            reponse
+            if (envoyer("AUTHENTICATE $cle").startsWith("250")) faire(envoyer) else null
         }
     } catch (_: java.io.IOException) {
         null
@@ -108,11 +131,26 @@ class ProcessusTor(private val natifs: File, private val dossier: File) {
         /** Oublie relais d'entrée et annuaire ; Tor doit être arrêté. */
         fun oublier(dossier: File) { File(dossier, "tor").deleteRecursively() }
 
+        /** Option de lancement : sauter ces relais, qui restent dans la liste de Tor. */
+        fun eviter(adresses: Collection<String>) =
+            "ReachableAddresses " + adresses.joinToString("") { "reject $it:*, " } + "accept *:*"
+
+        /** IPv4 et IPv6 : l'une écartée, Tor rappelle le même relais par l'autre.
+         *  « r nom identité empreinte jour heure IPv4 port port », « a [IPv6]:port » */
+        fun adresses(relais: String) = relais.lines().mapNotNull { l ->
+            when {
+                l.startsWith("r ") -> l.split(" ").getOrNull(6)
+                l.startsWith("a [") -> l.substring(2, l.indexOf(']') + 1)
+                else -> null
+            }
+        }
+
         /** À changer avec TOR_VERSION (outils/natif.sh). */
         private const val VERSION_GEOIP = "16.0.4"
         /** Les serveurs VPN sont joints par IP : aucun nom n'est résolu, ni
          *  hors de Tor ni ailleurs.  Avertissement sans objet. */
         private const val ATTENDU = "is giving Tor only an IP address"
+        private val MUET = Regex("""\$([0-9A-F]{40})\S* LAUNCHED""")
         private val BOOTSTRAP = Regex("""Bootstrapped (\d{1,3})%""")
     }
 }
