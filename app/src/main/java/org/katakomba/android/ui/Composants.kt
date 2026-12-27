@@ -164,7 +164,7 @@ fun Embleme(s: Serveur, taille: Dp = 48.dp) = Box(
     val pays = s.pays
     when {
         pays != null -> Text(Noms.drapeau(pays), fontSize = (taille.value * .52f).sp)
-        s.torSeul || ".onion" in s.conf.serveur -> Icone(R.drawable.s_layers, Violet, taille * .5f)
+        s.torSeul || ".onion" in s.conf.serveur -> Icone(R.drawable.relais, Violet, taille * .5f)
         else -> Icone(R.drawable.s_dns, Violet, taille * .5f)
     }
 }

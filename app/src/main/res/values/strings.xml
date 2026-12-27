@@ -19,11 +19,11 @@
     <string name="alerte_retour">Tunnel is back</string>
     <string name="connecter">Connect</string>
     <string name="deconnecter">Disconnect</string>
-    <string name="trajet">Phone, Tor, server, Internet</string>
+    <string name="etape_telephone">Phone</string>
+    <string name="etape_fai">ISP</string>
     <string name="recu">Received</string>
     <string name="envoye">Sent</string>
     <string name="nouveau_circuit">New Tor circuit</string>
-    <string name="trajet_tor">Phone, Tor, Internet</string>
     <string name="bienvenue">Add your VPN</string>
     <string name="sans_vpn">No VPN? Use Tor alone</string>
     <string name="tor_seul_note">Without VPN. Most calls and online games won\'t work</string>

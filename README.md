@@ -15,6 +15,8 @@ add a VPN later if you get one. See [Tor alone](#tor-alone).
 
 ![App screens](captures/ecrans.png)
 
+- **Path**: the way a packet goes, from the phone to the Internet, with your
+  VPN's logo. Each step lights up in turn, and a dot passes when data flows.
 - **Servers**: as many as you like, from a `.conf` file, a scanned QR code or a
   picture of one.
 - **Backup server**: moves to the next one after 45 s without an answer.
@@ -97,4 +99,5 @@ Build instructions, accepted `.conf` files and test tools are described in the
 GPL-3.0. Bundled components and their licenses are listed in
 [licences.txt](app/src/main/res/raw/licences.txt) and in the app under
 Settings → Licenses. Independent project, not affiliated with The Tor Project,
-WireGuard or any VPN provider.
+WireGuard or any VPN provider. The Proton VPN, Mullvad and IVPN logos are
+trademarks of their owners, shown only to identify the VPN in use.

@@ -7,6 +7,7 @@ d'Android.  Tor réel ; faux fournisseur VPN : outils/banc/serveur.sh.
 LISTE_DES_SORTIES : https://check.torproject.org/torbulkexitlist
 SEULS=motif : seulement ces essais ; GARDER=1 : laisse l'émulateur allumé ; REPRENDRE=1 : s'en resservir ;
 FOIS=n : chaque essai n fois ; JOURNAL=1 : journal de l'application après un échec.
+ABI=arm64-v8a : programmes ARM, sur une image « google_apis » (elle les traduit).
 Une ligne par essai ; une capture d'écran par étape dans DOSSIER.
 """
 import base64, html, os, re, subprocess, sys, time
@@ -14,6 +15,7 @@ import base64, html, os, re, subprocess, sys, time
 API, PORT, BANC, SORTIES, DOSSIER = int(sys.argv[1]), sys.argv[2], sys.argv[3], set(open(sys.argv[4]).read().split()), sys.argv[5]
 SDK, APP = os.environ["ANDROID_HOME"], "org.katakomba.android"
 APK = "app/build/outputs/apk/release/app-release.apk"
+ABI = ["--abi", os.environ["ABI"]] if os.environ.get("ABI") else []
 SERIE, AVD = f"emulator-{PORT}", f"kk{API}"
 rates = 0
 
@@ -86,7 +88,7 @@ def attends(quoi, delai, pas=.5):
 def http(hote, chemin="/", uid=2000): return sh(f"su {uid} /data/local/tmp/sonde http {hote} {chemin}", delai=25)
 def adresse(uid=2000): return next(iter(re.findall(r"^\d+\.\d+\.\d+\.\d+$", http("api.ipify.org", uid=uid), re.M)), None)
 def ping(): return "1 received" in sh("ping -c1 -W2 10.64.0.1")
-def tourne(p): return sh(f"pidof {p}").split()
+def tourne(p): return sh(f"pidof {p} || pgrep -x {p}").split()   # pgrep : programme ARM traduit
 
 
 def sortie(delai=60):
@@ -120,7 +122,7 @@ def installe():
     for f in "sonde", "debit": adb("push", f".cache/{f}", "/data/local/tmp/")
     sh("chmod 755 /data/local/tmp/sonde /data/local/tmp/debit")
     attends(adresse, 60)
-    r = adb("install", "-r", APK, delai=120); assert "Success" in r, r
+    r = adb("install", "-r", *ABI, APK, delai=120); assert "Success" in r, r
     if API >= 33: sh(f"pm grant {APP} android.permission.POST_NOTIFICATIONS")
     return "Android " + sh("getprop ro.build.version.release")
 

@@ -67,7 +67,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
-import org.katakomba.android.Noms
 import org.katakomba.android.Phase
 import org.katakomba.android.R
 import org.katakomba.android.Serveur
@@ -111,7 +110,7 @@ private fun ColumnScope.Contenu(
         Spacer(Modifier.height(12.dp))
         Bloc(Modifier.clickable(role = Role.Button, onClick = torSeul)) {
             Ligne(
-                R.drawable.s_layers, Vert, stringResource(R.string.sans_vpn),
+                R.drawable.relais, Vert, stringResource(R.string.sans_vpn),
                 note = stringResource(R.string.tor_seul_note),
             ) { Icone(R.drawable.s_chevron_right, Discret) }
         }
@@ -127,7 +126,7 @@ private fun ColumnScope.Contenu(
         stringResource(TunnelService.libelle(vue.phase)),
         color = teinte, fontSize = 26.sp, fontWeight = FontWeight.SemiBold,
     )
-    Box(Modifier.height(24.dp), contentAlignment = Alignment.Center) {
+    Box(Modifier.heightIn(min = 24.dp), contentAlignment = Alignment.Center) {
         when (vue.phase) {
             Phase.CONNECTE -> Duree(vue.depuis)
             Phase.TOR -> Text("${vue.bootstrap} %", color = Discret, fontSize = 15.sp)
@@ -188,68 +187,6 @@ private fun InternetBloque() {
             R.drawable.s_shield_lock, Orange, stringResource(R.string.bloque_titre),
             note = stringResource(R.string.bloque_aide),
         ) { Icone(R.drawable.s_chevron_right, Discret) }
-    }
-}
-
-/** Téléphone → Tor → serveur → Internet : chaque étape s'allume à son tour. */
-@Composable
-private fun Trajet(vue: Vue, serveur: Serveur) {
-    val etapes = when (vue.phase) {
-        Phase.ARRETE, Phase.SANS_RESEAU, Phase.INTERDIT -> 0
-        Phase.TOR -> 1
-        Phase.POIGNEE, Phase.MUET -> 2
-        Phase.CONNECTE -> 4
-    }
-    val description = stringResource(if (serveur.torSeul) R.string.trajet_tor else R.string.trajet)
-    Row(
-        Modifier.fillMaxWidth().widthIn(max = 420.dp).semantics { contentDescription = description },
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        val teinte = couleur(vue.phase)
-        Noeud(R.drawable.s_smartphone, etapes >= 1, teinte)
-        Lien(etapes >= 2, etapes == 1, teinte)
-        Noeud(R.drawable.s_layers, etapes >= 2, teinte)
-        if (!serveur.torSeul) {
-            Lien(etapes >= 3, etapes == 2, teinte)
-            Noeud(R.drawable.s_dns, etapes >= 3, teinte, serveur.pays?.let(Noms::drapeau))
-        }
-        Lien(etapes >= 4, serveur.torSeul && etapes == 2, teinte)
-        Noeud(R.drawable.s_public, etapes >= 4, teinte)
-    }
-}
-
-@Composable
-private fun Noeud(icone: Int, allume: Boolean, teinte: Color, drapeau: String? = null) {
-    val c by animateColorAsState(if (allume) teinte else Discret.copy(alpha = .55f), tween(500), label = "noeud")
-    Box(Modifier.size(46.dp)) {
-        Box(
-            Modifier.fillMaxSize().clip(CircleShape).background(c.copy(alpha = .15f)),
-            contentAlignment = Alignment.Center,
-        ) { Icone(icone, c) }
-        if (drapeau != null) Text(drapeau, Modifier.align(Alignment.BottomEnd), fontSize = 14.sp)
-    }
-}
-
-@Composable
-private fun androidx.compose.foundation.layout.RowScope.Lien(allume: Boolean, avance: Boolean, teinte: Color) {
-    // Animé seulement pendant une attente : l'écran connecté ne coûte rien.
-    val phase = if (avance) rememberInfiniteTransition(label = "lien").animateFloat(
-        0f, 1f, infiniteRepeatable(tween(900, easing = LinearEasing)), label = "lien",
-    ).value else 0f
-    Canvas(Modifier.weight(1f).height(46.dp)) {
-        val n = 4
-        for (i in 0 until n) {
-            val x = size.width * (i + .5f) / n
-            val eclat = when {
-                allume -> 1f
-                avance -> if ((phase * n).toInt() == i) 1f else .25f
-                else -> 0f
-            }
-            drawCircle(
-                if (eclat > 0f) teinte.copy(alpha = eclat) else Discret.copy(alpha = .3f),
-                3.dp.toPx(), Offset(x, size.height / 2),
-            )
-        }
     }
 }
 

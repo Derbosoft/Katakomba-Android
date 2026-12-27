@@ -18,11 +18,11 @@
     <string name="alerte_retour">Tunnel rétabli</string>
     <string name="connecter">Connecter</string>
     <string name="deconnecter">Déconnecter</string>
-    <string name="trajet">Téléphone, Tor, serveur, Internet</string>
+    <string name="etape_telephone">Téléphone</string>
+    <string name="etape_fai">FAI</string>
     <string name="recu">Reçu</string>
     <string name="envoye">Envoyé</string>
     <string name="nouveau_circuit">Nouveau circuit Tor</string>
-    <string name="trajet_tor">Téléphone, Tor, Internet</string>
     <string name="bienvenue">Ajoutez votre VPN</string>
     <string name="sans_vpn">Pas de VPN ? Tor seul</string>
     <string name="tor_seul_note">Sans VPN. La plupart des appels et jeux en ligne ne marchent pas</string>

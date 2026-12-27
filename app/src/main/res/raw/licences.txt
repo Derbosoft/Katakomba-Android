@@ -15,6 +15,12 @@ MIT License (below).
 wireguard-android (tunnel) — https://git.zx2c4.com/wireguard-android
 Copyright © 2017-2025 WireGuard LLC. Apache License 2.0 (below).
 
+# Logos: Proton VPN, Mullvad VPN, IVPN
+Copyright (C) 2022 Proton AG — https://proton.me — https://github.com/ProtonVPN/android-app
+Copyright (C) 2026 Mullvad VPN AB — https://github.com/mullvad/mullvadvpn-app
+Copyright (C) IVPN Limited — https://github.com/ivpn/desktop-app
+GNU General Public License v3.0. The logos are trademarks of their owners and are shown only to identify the VPN server in use.
+
 # AndroidX, Jetpack Compose, CameraX, Kotlin, Material Symbols, ZXing
 Copyright The Android Open Source Project, Google LLC, JetBrains s.r.o. and Kotlin contributors, ZXing authors.
 Apache License 2.0 (below).

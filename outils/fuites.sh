@@ -63,7 +63,7 @@ toucher() { # expression sur le texte ou la description
 }
 bouton() { adb shell am start -W -f 0x10008000 -n $APP/.MainActivity >/dev/null; sleep 1; toucher 'Home|Connexion'; sleep 1
   toucher 'Connect|Connecter|Disconnect|Déconnecter'; }
-en_marche() { adb shell pidof libTor.so >/dev/null; }
+en_marche() { adb shell "pidof libTor.so || pgrep -x libTor.so" >/dev/null; }   # pgrep : programme ARM traduit
 poignee() {
   if [ "$MODE" = tor ]; then adb shell "su 2000 sh -c \"(printf 'GET / HTTP/1.0\r\n\r\n'; sleep 2) | nc -w 5 1.0.0.1 80\"" 2>/dev/null | grep -q HTTP
   else adb shell "ping -c 1 -W 2 10.64.0.1" >/dev/null 2>&1; fi

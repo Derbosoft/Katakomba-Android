@@ -1,0 +1,14 @@
+<!-- Les trois relais de Tor.  Dessin à nous : le logo de Tor demande un accord écrit. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+  <path
+      android:strokeColor="@android:color/white"
+      android:strokeWidth="1.8"
+      android:pathData="M4.5,16.5L12,7.5L19.5,16.5"/>
+  <path
+      android:fillColor="@android:color/white"
+      android:pathData="M1.3,16.5a3.2,3.2 0,1 0,6.4 0a3.2,3.2 0,1 0,-6.4 0zM8.8,7.5a3.2,3.2 0,1 0,6.4 0a3.2,3.2 0,1 0,-6.4 0zM16.3,16.5a3.2,3.2 0,1 0,6.4 0a3.2,3.2 0,1 0,-6.4 0z"/>
+</vector>
