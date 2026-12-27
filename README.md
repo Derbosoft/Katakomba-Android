@@ -23,7 +23,7 @@ add a VPN later if you get one. See [Tor alone](#tor-alone).
 - **Tor circuit**: latency shown, changed with one tap or automatically above a
   threshold.
 - **Settings**: start with the phone, drop alerts, local network access, battery
-  or anonymity, avoided exit countries.
+  or anonymity, avoided exit countries. The “?” at the top explains them all.
 - Quick settings tile. English and French.
 
 **Still a prototype**: tested on emulators (Android 8 to 16, GrapheneOS 17), not

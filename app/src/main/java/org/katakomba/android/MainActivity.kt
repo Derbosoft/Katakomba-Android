@@ -35,6 +35,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.katakomba.android.ui.Accueil
+import org.katakomba.android.ui.Aide
 import org.katakomba.android.ui.Carte
 import org.katakomba.android.ui.Discret
 import org.katakomba.android.ui.Fond
@@ -54,7 +55,7 @@ private enum class Ecran(val icone: Int, val titre: Int) {
     ACCUEIL(R.drawable.s_shield, R.string.connexion),
     SERVEURS(R.drawable.s_public, R.string.serveurs),
     REGLAGES(R.drawable.s_settings, R.string.reglages),
-    SCANNER(0, 0), PAYS(0, 0), JOURNAL(0, 0), LICENCES(0, 0),
+    SCANNER(0, 0), AIDE(0, 0), PAYS(0, 0), JOURNAL(0, 0), LICENCES(0, 0),
 }
 
 class MainActivity : ComponentActivity() {
@@ -184,6 +185,7 @@ class MainActivity : ComponentActivity() {
                 BackHandler { ecran = Ecran.ACCUEIL }
                 return Scanner(::qrLu, ::choisirFichiers) { ecran = Ecran.ACCUEIL }
             }
+            Ecran.AIDE -> return Plein { Aide { ecran = Ecran.REGLAGES } }
             Ecran.PAYS -> return Plein { PaysExclus(options) { ecran = Ecran.REGLAGES } }
             Ecran.JOURNAL -> return Plein { Journal { ecran = Ecran.REGLAGES } }
             Ecran.LICENCES -> return Plein { Licences { ecran = Ecran.REGLAGES } }
@@ -209,7 +211,7 @@ class MainActivity : ComponentActivity() {
                 when (ecran) {
                     Ecran.SERVEURS -> ListeServeurs(vue, liste, courant, { ecran = Ecran.SCANNER }, ::choisirFichiers)
                     Ecran.REGLAGES -> Reglages(
-                        vue, options, { ecran = Ecran.PAYS }, { ecran = Ecran.JOURNAL }, { ecran = Ecran.LICENCES },
+                        vue, options, { ecran = Ecran.AIDE }, { ecran = Ecran.PAYS }, { ecran = Ecran.JOURNAL }, { ecran = Ecran.LICENCES },
                     )
                     else -> Accueil(
                         vue, interdit, enService ?: courant, ::basculer,

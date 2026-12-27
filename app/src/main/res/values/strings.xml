@@ -67,6 +67,27 @@
     <string name="retour">Back</string>
     <string name="r_oublier">Reset Tor</string>
     <string name="r_langue">Language</string>
+    <string name="ms_600" translatable="false">600 ms</string>
+    <string name="aide">What each setting does</string>
+    <string name="aide_option">%1$s: %2$s</string>
+    <string name="a_blocage">Nothing leaves the phone without Katakomba, even if the app stops. This is an Android setting: the row shows what to turn on.</string>
+    <string name="a_blocage_prix">The price: no Internet at all while you are disconnected.</string>
+    <string name="a_demarrage">Katakomba connects by itself when the phone starts.</string>
+    <string name="a_prevenir">A notification if the connection is down for more than 30 seconds, and another when it is back.</string>
+    <string name="a_bascule">If your server does not answer for 45 seconds, Katakomba moves to the next one in the list.</string>
+    <string name="a_bascule_limite">Without total blocking, only between servers of the same provider.</string>
+    <string name="a_local">Your printer, TV or router stay reachable at home. That traffic does not go through Tor.</string>
+    <string name="a_vitesse">The circuit is the way taken through Tor. If it is slower than your limit, Katakomba looks for another, three times at most.</string>
+    <string name="a_vitesse_libre">keeps the circuit, even a slow one.</string>
+    <string name="a_vitesse_600">the most demanding.</string>
+    <string name="a_energie">Tor can send dummy data to cover your tracks. The more it sends, the harder the battery works.</string>
+    <string name="a_eco">the least dummy data.</string>
+    <string name="a_equilibre">Tor\'s normal setting.</string>
+    <string name="a_anonymat">the most dummy data.</string>
+    <string name="a_pays">Countries where your traffic must not leave Tor. The more you avoid, the fewer paths remain.</string>
+    <string name="a_quatorze">fourteen countries that share intelligence.</string>
+    <string name="a_journal">What the app is doing, minute by minute. Useful when something fails. It stays on the phone, but it shows the server\'s address: read it before you send it.</string>
+    <string name="a_oublier">Tor starts from scratch. Try it if Tor stays stuck while starting. Your servers are kept.</string>
     <string name="unites">KB MB GB</string>
     <string name="pas_wireguard">Not a WireGuard configuration.</string>
     <string name="m_volumineux">File too large.</string>

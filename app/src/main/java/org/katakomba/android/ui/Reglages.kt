@@ -53,6 +53,8 @@ import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -80,7 +82,9 @@ internal fun Context.ouvrir(action: String, uri: Uri? = null) = try {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun Reglages(vue: Vue, o: Options, pays: () -> Unit, journal: () -> Unit, licences: () -> Unit) {
+fun Reglages(
+    vue: Vue, o: Options, aide: () -> Unit, pays: () -> Unit, journal: () -> Unit, licences: () -> Unit,
+) {
     val c = LocalContext.current
     /** `tunnel` : le réglage touche au tunnel, repris aussitôt s'il est monté. */
     fun changer(tunnel: Boolean, f: (Options) -> Options) {
@@ -91,7 +95,16 @@ fun Reglages(vue: Vue, o: Options, pays: () -> Unit, journal: () -> Unit, licenc
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Titre(R.string.reglages)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) { Titre(R.string.reglages) }
+            val texte = stringResource(R.string.aide)
+            IconButton(aide, Modifier.padding(top = 12.dp).semantics { contentDescription = texte }) {
+                Box(
+                    Modifier.size(34.dp).clip(CircleShape).background(Relief).clearAndSetSemantics {},
+                    contentAlignment = Alignment.Center,
+                ) { Text("?", color = Violet, fontSize = 18.sp) }
+            }
+        }
         val torSeul = Serveurs.choisi.collectAsState().value == Serveurs.TOR
         Blocage(vue)
         Bloc {
@@ -328,7 +341,7 @@ fun Licences(fermer: () -> Unit) {
 }
 
 @Composable
-private fun Entete(titre: Int, retour: () -> Unit, droite: @Composable () -> Unit) = Row(
+internal fun Entete(titre: Int, retour: () -> Unit, droite: @Composable () -> Unit) = Row(
     Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically,
 ) {
     IconButton(retour) { Icone(R.drawable.s_arrow_back, texte = stringResource(R.string.retour)) }

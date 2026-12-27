@@ -24,7 +24,8 @@ ajouter un VPN plus tard si on en prend un. Voir [Tor seul](#tor-seul).
 - **Circuit Tor** : latence affichée, changement d'un appui, ou automatique si
   elle dépasse un seuil.
 - **Réglages** : démarrage avec le téléphone, alerte de coupure, accès au réseau
-  local, batterie ou anonymat, pays de sortie évités.
+  local, batterie ou anonymat, pays de sortie évités. Le « ? » en haut les
+  explique tous.
 - Tuile dans les réglages rapides ; français et anglais.
 
 **Reste un prototype** : essayé sur émulateur (Android 8 à 16, GrapheneOS 17),
