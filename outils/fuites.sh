@@ -57,7 +57,7 @@ toucher() { # expression sur le texte ou la description
   local p
   adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1
   p=$(adb shell cat /sdcard/u.xml | tr '>' '\n' | grep -E "(text|content-desc)=\"($1)\"" | sed -n "${2:-1}p" \
-    | grep -oP 'bounds="\[\K\d+,\d+\]\[\d+,\d+' | tr '][,' '   ' | awk '{print int(($1+$3)/2), int(($2+$4)/2)}')
+    | grep -oP 'bounds="\[\K\d+,\d+\]\[\d+,\d+' | tr '][,' '   ' | awk '{print int(($1+$3)/2), int(($2+$4)/2)}') || true
   [ -n "$p" ] || { echo "introuvable à l'écran : $1" >&2; return 1; }
   adb shell input tap $p
 }
@@ -69,6 +69,8 @@ poignee() {
   else adb shell "ping -c 1 -W 2 10.64.0.1" >/dev/null 2>&1; fi
 }
 
+# Ouverte, l'application reprend seule un tunnel interrompu : le faire avant.
+adb shell am start -W -n $APP/.MainActivity >/dev/null; sleep 3
 if en_marche; then bouton; sleep 3; fi
 adb shell 'su 2000 sh /data/local/tmp/generateur.sh >/dev/null 2>&1 &' 
 trap 'adb shell "pkill -f generateur.sh; pkill debit; pkill tcpdump" || true' EXIT

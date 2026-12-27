@@ -233,7 +233,7 @@ def deconnexion():
 
 
 def plantages():
-    r = sh("logcat -d -b all | grep 'ANR in org.katakomba'"); assert not r, r[:300]
+    r = sh("logcat -d -b all | grep 'ANR in org[.]katakomba'"); assert not r, r[:300]
     r = sh("logcat -d -b crash"); assert not re.search(r"Process: org\.katakomba|>>> \S*(katakomba|libTor|libpont|libporte)", r), r[-600:]
 
 

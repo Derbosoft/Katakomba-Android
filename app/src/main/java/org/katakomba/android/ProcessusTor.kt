@@ -107,6 +107,8 @@ class ProcessusTor(private val natifs: File, private val dossier: File) {
         null
     }
 
+    fun enMarche() = processus?.isAlive == true
+
     fun arreter() {
         processus?.finir()          // il verrouille son dossier de données
         processus = null

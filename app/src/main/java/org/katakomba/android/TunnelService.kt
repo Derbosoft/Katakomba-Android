@@ -331,7 +331,8 @@ class TunnelService : VpnService() {
      */
     private fun debloquerTor() {
         val maintenant = SystemClock.elapsedRealtime()
-        if (torPret || horsLigne) return
+        // Arrêté : torMort() a déjà prévu de le relancer.
+        if (torPret || horsLigne || !tor.enMarche()) return
         // Réseau lent : l'annuaire arrive, sans que le pourcentage bouge.
         val recus = tor.recus()
         if (recus - recusTor > 2048) progresTor = maintenant
