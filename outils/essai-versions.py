@@ -17,7 +17,7 @@ SDK, APP = os.environ["ANDROID_HOME"], "org.katakomba.android"
 APK = "app/build/outputs/apk/release/app-release.apk"
 ABI = ["--abi", os.environ["ABI"]] if os.environ.get("ABI") else []
 SERIE, AVD = f"emulator-{PORT}", f"kk{API}"
-rates = 0
+rates, reelle = 0, None
 
 
 def lance(*c, delai=30, entree=None):
@@ -93,7 +93,8 @@ def tourne(p): return sh(f"pidof {p} || pgrep -x {p}").split()   # pgrep : progr
 
 def sortie(delai=60):
     ip, t = attends(adresse, delai)
-    assert ip in SORTIES, "l'adresse vue n'est pas une sortie de Tor"
+    assert ip != reelle, "VRAIE ADRESSE vue : fuite"
+    assert ip in SORTIES, f"{ip} : ni la vraie adresse, ni une sortie de Tor connue (liste trop vieille ?)"
     return f"{t:.1f} s"
 
 
@@ -118,10 +119,11 @@ def demarre():
 
 
 def installe():
+    global reelle
     demarre()
     for f in "sonde", "debit": adb("push", f".cache/{f}", "/data/local/tmp/")
     sh("chmod 755 /data/local/tmp/sonde /data/local/tmp/debit")
-    attends(adresse, 60)
+    reelle = attends(adresse, 60)[0]
     r = adb("install", "-r", *ABI, APK, delai=120); assert "Success" in r, r
     if API >= 33: sh(f"pm grant {APP} android.permission.POST_NOTIFICATIONS")
     return "Android " + sh("getprop ro.build.version.release")

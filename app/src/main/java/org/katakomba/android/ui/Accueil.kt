@@ -142,6 +142,9 @@ private fun ColumnScope.Contenu(
         InternetBloque()
         Spacer(Modifier.height(14.dp))
     }
+    AnimatedVisibility(vue.sansReponse && (vue.phase == Phase.POIGNEE || vue.phase == Phase.MUET)) {
+        Column { SansReponse(serveurs); Spacer(Modifier.height(14.dp)) }
+    }
     AnimatedVisibility(vue.phase == Phase.CONNECTE) {
         Column { Mesures(vue, circuit); Spacer(Modifier.height(14.dp)) }
     }
@@ -176,6 +179,16 @@ private fun ReseauInterdit() {
         ) { Icone(R.drawable.s_chevron_right, Discret) }
     }
 }
+
+/** Abonnement expiré ou serveur arrêté : rien ne permet de les distinguer. */
+@Composable
+private fun SansReponse(serveurs: () -> Unit) =
+    Bloc(Modifier.clickable(role = Role.Button, onClick = serveurs)) {
+        Ligne(
+            R.drawable.s_warning, Orange, stringResource(R.string.muet_titre),
+            note = stringResource(R.string.muet_aide),
+        ) { Icone(R.drawable.s_chevron_right, Discret) }
+    }
 
 /** « Bloquer les connexions sans VPN » est actif, d'office sous GrapheneOS :
  *  déconnecté, le téléphone n'a plus Internet du tout. */

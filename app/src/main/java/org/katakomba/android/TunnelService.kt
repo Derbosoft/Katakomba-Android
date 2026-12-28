@@ -85,6 +85,7 @@ class TunnelService : VpnService() {
     /** Un processus arrêté exprès annonce sa fin : on l'ignore. */
     @Volatile private var dernier = 0         // numéro de la dernière demande
     private val poignee = Poignee()
+    private val silence = Silence()
     private var horsLigne = false
     private var numeroTor = 0
     private var numeroPont = 0
@@ -190,6 +191,7 @@ class TunnelService : VpnService() {
             return arreter()
         }
         actif = true
+        silence.oublier()
         prevenu = false
         coupeDepuis = 0
         Relance.armer(this)
@@ -271,7 +273,10 @@ class TunnelService : VpnService() {
         // Alertes, secours, seuil du circuit : lus au vol, rien à couper.
         val reprise = s.id != actuel.id || avant.local != options.local ||
             avant.maintien != options.maintien || torOptions() != optionsTor
-        if (reprise) changer(s, secours = false)
+        if (reprise) {
+            silence.oublier()
+            changer(s, secours = false)
+        }
     }
 
     private fun changer(s: Serveur, secours: Boolean) {
@@ -577,6 +582,7 @@ class TunnelService : VpnService() {
             }
             if (Etat.vue.value.phase != Phase.CONNECTE) basculer()
         }
+        ecouterSilence()
         prevenir()
         planifier(
             when (Etat.vue.value.phase) {
@@ -585,6 +591,18 @@ class TunnelService : VpnService() {
                 else -> 2
             }
         )
+    }
+
+    /** Un serveur de secours, choisi sans l'utilisateur, ne remet pas le compte
+     *  à zéro : le message clignoterait d'un serveur muet à l'autre. */
+    private fun ecouterSilence() {
+        val attendu = serveur?.torSeul == false && torPret && !horsLigne
+        if (!attendu) silence.oublier()
+        val muet = attendu &&
+            silence.dure(Etat.vue.value.phase == Phase.CONNECTE, SystemClock.elapsedRealtime())
+        if (muet == Etat.vue.value.sansReponse) return
+        if (muet) Etat.noter("Le serveur ne répond pas : abonnement expiré ?")
+        Etat.changer { it.copy(sansReponse = muet) }
     }
 
     /** Nouveau circuit et nouvelle connexion du pont, au plus un par minute. */
@@ -713,6 +731,7 @@ class TunnelService : VpnService() {
         horsLigne = false
         if (premier) return
         Etat.noter("Changement de réseau.")
+        silence.oublier()
         tor.commander("SETCONF DisableNetwork=1", "SETCONF DisableNetwork=0")
         tirages = 0
         Etat.changer { it.copy(latence = 0) }

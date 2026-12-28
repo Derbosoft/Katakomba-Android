@@ -28,8 +28,9 @@ ajouter un VPN plus tard si on en prend un. Voir [Tor seul](#tor-seul).
   explique tous.
 - Tuile dans les réglages rapides ; français et anglais.
 
-**Reste un prototype** : essayé sur émulateur (Android 8 à 16, GrapheneOS 17),
-jamais encore sur un vrai téléphone. N'y confiez pas votre sécurité.
+**Reste un prototype** : essayé sur émulateur (Android 8 à 16, GrapheneOS 17), et
+une seule fois, brièvement, sur un vrai téléphone (Tor seul). N'y confiez pas
+votre sécurité.
 
 ## Installer
 
@@ -159,8 +160,9 @@ d'un vrai fournisseur : un service `.onion` compte six relais au lieu de trois.
 
 ## Limites connues
 
-- Jamais lancé sur un vrai téléphone (arm64) ni avec un vrai compte VPN ;
-  batterie et veille profonde non mesurées.
+- Sur un vrai téléphone (arm64), seul un court essai de Tor seul a été fait :
+  ni VPN, ni changement de réseau ; batterie et veille profonde non mesurées.
+  Les comptes Proton, Mullvad et IVPN ont été essayés sur émulateur.
 - Le journal n'existe qu'en français.
 - Pas de ponts Tor (obfs4, Snowflake) : inutilisable là où Tor est bloqué.
 - Pas de comptes de fournisseurs gérés par l'application, à la différence de

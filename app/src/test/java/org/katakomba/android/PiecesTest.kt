@@ -101,6 +101,18 @@ class PiecesTest {
     }
 
     // ── Âge de la poignée de main ──
+    @Test fun silenceDuServeur() {
+        val s = Silence()
+        assertTrue(!s.dure(false, 5_000))
+        assertTrue(!s.dure(false, 5_000 + Silence.ANORMAL - 1))
+        assertTrue(s.dure(false, 5_000 + Silence.ANORMAL))
+        assertTrue(!s.dure(true, 40_000))              // il répond : on repart de zéro
+        assertTrue(!s.dure(false, 41_000))
+        assertTrue(s.dure(false, 41_000 + Silence.ANORMAL))
+        s.oublier()
+        assertTrue(!s.dure(false, 90_000))
+    }
+
     @Test fun poigneeSansHorlogeMurale() {
         val p = Poignee()
         assertTrue(!p.fraiche(0, 5_000) && !p.faite)                 // pas encore

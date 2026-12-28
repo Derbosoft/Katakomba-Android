@@ -13,6 +13,8 @@
     <string name="alerte_interdit">Accès au réseau interdit : trafic bloqué</string>
     <string name="bloque_titre">Pas d\'Internet une fois déconnecté</string>
     <string name="bloque_aide">Android bloque tout sans VPN. À changer ici</string>
+    <string name="muet_titre">Le serveur ne répond pas</string>
+    <string name="muet_aide">Votre abonnement est-il encore valable ?</string>
     <string name="licences">Licences</string>
     <string name="alerte_coupure">Tunnel coupé : trafic bloqué</string>
     <string name="alerte_retour">Tunnel rétabli</string>

@@ -14,6 +14,8 @@
     <string name="alerte_interdit">Network access denied: traffic blocked</string>
     <string name="bloque_titre">No Internet while off</string>
     <string name="bloque_aide">Android blocks everything without VPN. Change it here</string>
+    <string name="muet_titre">The server does not answer</string>
+    <string name="muet_aide">Is your subscription still valid?</string>
     <string name="licences">Licenses</string>
     <string name="alerte_coupure">Tunnel down: traffic blocked</string>
     <string name="alerte_retour">Tunnel is back</string>

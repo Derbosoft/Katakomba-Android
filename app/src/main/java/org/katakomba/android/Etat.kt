@@ -23,6 +23,8 @@ data class Vue(
     val serveur: String? = null,
     /** Vrai sur un autre serveur que celui choisi. */
     val secours: Boolean = false,
+    /** Le serveur VPN se tait depuis trop longtemps. */
+    val sansReponse: Boolean = false,
     /** Réglages système « VPN permanent » et « Bloquer sans VPN ». */
     val permanent: Boolean = false,
     val verrou: Boolean = false,
