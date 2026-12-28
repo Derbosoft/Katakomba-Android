@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # Outils installés sans root sous ~/Android (à sourcer).
 export JAVA_HOME="${JAVA_HOME:-$HOME/Android/jdk}"
 export ANDROID_HOME="${ANDROID_HOME:-$HOME/Android/Sdk}"

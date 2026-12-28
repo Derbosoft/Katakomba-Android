@@ -1,0 +1,9 @@
+# Analyse statique des outils Python (.github/workflows/tests.yml).  Les règles
+# qui trouvent des bugs, pas le style : pyflakes, erreurs de syntaxe, bugbear,
+# erreurs pylint.
+[lint]
+select = ["F", "E9", "B", "PLE"]
+# B905 : zip() sans strict=, longueurs différentes voulues.  B023 : fonctions
+# appelées dans le tour de boucle même.  B007 : `uid` est une variable globale,
+# lue par le fil qui répond au programme.
+ignore = ["B905", "B023", "B007"]

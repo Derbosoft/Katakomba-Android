@@ -5,7 +5,7 @@ neuf, et un faux Tor (SOCKS5) qui refuse, traîne ou coupe à la demande.
     unshare -rn outils/essai-porte.py porte/target/release/porte-tor
     unshare -rnm outils/essai-porte.py porte/target/release/porte-tor SOCKET_DE_TOR
 """
-import array, fcntl, hashlib, os, random, resource, socket, struct, subprocess, sys, tempfile, threading, time
+import fcntl, hashlib, os, random, resource, socket, struct, subprocess, sys, tempfile, threading, time
 
 BINAIRE, VRAI = sys.argv[1], (sys.argv[2:] or [None])[0]
 GROUPE = int(os.environ.get("GROUPE", -1))   # 0 à 3 : une partie des essais
@@ -83,6 +83,8 @@ if VRAI:
 
 p = subprocess.Popen([BINAIRE, "--socks", chemin, "--tun", dossier + "/tun", "--applications"],
                      stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1)
+# 700 connexions, des deux côtés ; après le lancement : le programme garde la limite d'origine.
+plafond = resource.getrlimit(resource.RLIMIT_NOFILE)[1]; resource.setrlimit(resource.RLIMIT_NOFILE, (plafond, plafond))
 assert p.stdout.readline() == "attend\n"
 s = socket.socket(socket.AF_UNIX); s.connect(dossier + "/tun"); socket.send_fds(s, [b"x"], [tun]); s.close()
 assert p.stdout.readline() == "pret\n"
@@ -298,7 +300,7 @@ def bruit():
 
 
 def repos():
-    u = cpu(); v = open(f"/proc/{p.pid}/status").read().split("voluntary_ctxt_switches:")[1].split()[0]
+    v = open(f"/proc/{p.pid}/status").read().split("voluntary_ctxt_switches:")[1].split()[0]
     time.sleep(5); w = open(f"/proc/{p.pid}/status").read().split("voluntary_ctxt_switches:")[1].split()[0]
     assert int(w) - int(v) <= 2, (v, w)
     return f"{int(w) - int(v)} réveils en 5 s"
@@ -326,7 +328,7 @@ if VRAI:
     essai("adresse .onion", onion)
     essai("enregistrement MX", lambda: f"{dns('torproject.org', 15)[7]} réponse(s)")
     def debit():
-        t = time.time(); n = len(curl("https://speed.cloudflare.com/__down?bytes=10000000", "-o", "/dev/null", "-w", "%{size_download}")); return f"{80 / (time.time() - t):.1f} Mbit/s"
+        t = time.time(); curl("https://speed.cloudflare.com/__down?bytes=10000000", "-o", "/dev/null", "-w", "%{size_download}"); return f"{80 / (time.time() - t):.1f} Mbit/s"
     essai("10 Mo", debit)
     def circuits():
         global uid

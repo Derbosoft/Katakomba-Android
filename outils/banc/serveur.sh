@@ -12,10 +12,13 @@ umask 077
 rm -f pret relais.sock pid
 # Par des tubes : le profil AppArmor de wg lui interdit les fichiers d'ici.
 [ -s serveur.cle ] || { wg genkey | cat > serveur.cle; wg genkey | cat > client.cle; }
+# shellcheck disable=SC2002
 cat serveur.cle | wg pubkey | cat > serveur.pub
+# shellcheck disable=SC2002
 cat client.cle | wg pubkey | cat > client.pub
 trap 'trap - EXIT; kill $(jobs -p) $(cat pid) 2>/dev/null; exit' EXIT INT TERM
 
+# shellcheck disable=SC2016  # développés par le second bash
 unshare -rnm bash -c 'echo $$ > pid; exec bash "$0" "$1" "$2"' \
   "$ici/interieur.sh" "$ici" "$etat" > relais.log 2>&1 &
 until [ -s pid ]; do sleep 0.1; done

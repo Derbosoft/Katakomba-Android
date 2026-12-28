@@ -1,0 +1,172 @@
+name: Tests
+
+# Ce qui se vérifie sans téléphone.  Le parcours complet (outils/essai-versions.py)
+# et la recherche de fuites (outils/fuites.sh) passent par un émulateur et le
+# vrai réseau Tor : ils restent lancés à la main avant chaque version.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Un nouveau push sur la même branche rend le passage précédent caduc.
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  application:
+    name: Application
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      # Avec le sous-module : MessageTest relit les phrases du pont.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: true
+          persist-credentials: false
+
+      # Un programme livré tout compilé dans le dépôt : c'est bien celui de Gradle.
+      - name: Gradle authentique
+        run: |
+          V="$(sed -n 's/.*gradle-\(.*\)-bin\.zip$/\1/p' gradle/wrapper/gradle-wrapper.properties)"
+          S="$(curl -fsSL --proto '=https' --retry 3 "https://services.gradle.org/distributions/gradle-$V-wrapper.jar.sha256")"
+          echo "$S  gradle/wrapper/gradle-wrapper.jar" | sha256sum -c
+
+      - name: Tests unitaires et lint
+        run: |
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          ./gradlew --no-daemon testDebugUnitTest lintRelease
+
+      - name: Bilan
+        if: always()
+        run: |
+          grep -ho '<testsuite [^>]*errors="[0-9]*"' app/build/test-results/testDebugUnitTest/*.xml
+          tail -n 1 app/build/reports/lint-results-release.txt
+
+  # « Tor seul » : le programme qui confie chaque connexion à Tor, dans un
+  # espace réseau neuf, face à un faux Tor qui refuse, traîne ou coupe.
+  porte:
+    name: Porte vers Tor
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Clippy et essais Rust
+        working-directory: porte
+        run: |
+          cargo --version
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo test --locked
+          cargo build --release --locked
+
+      - name: Vrai tun, faux Tor
+        run: |
+          for g in 0 1 2 3; do
+            echo "── groupe $g"
+            sudo env GROUPE="$g" unshare -n python3 outils/essai-porte.py porte/target/release/porte-tor
+          done
+
+  # Les programmes embarqués, compilés comme pour une version publiée.
+  natif:
+    name: Programmes natifs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      matrix:
+        abi: [arm64-v8a, x86_64]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: true
+          persist-credentials: false
+
+      - name: natif.sh
+        env:
+          ABI: ${{ matrix.abi }}
+        run: |
+          export JAVA_HOME="$JAVA_HOME_21_X64" CARGO_HOME="$HOME/.cargo" RUSTUP_HOME="$HOME/.rustup"
+          export ANDROID_NDK_ROOT="$ANDROID_HOME/ndk/29.0.14206865"
+          rustup target add aarch64-linux-android x86_64-linux-android
+          outils/natif.sh "$ABI"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: natif-${{ matrix.abi }}
+          path: |
+            app/src/main/jniLibs
+            app/src/main/assets/geoip
+          retention-days: 1
+
+  # L'APK entier.  Signé avec une clé de débogage jetable : la clé de
+  # publication ne quitte pas le poste de l'auteur, et cet APK n'est pas gardé.
+  apk:
+    name: APK complet
+    needs: natif
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: natif-*
+          path: app/src/main
+          merge-multiple: true
+
+      - name: assembleRelease
+        run: |
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          ./gradlew --no-daemon assembleRelease
+
+      - name: Contenu et alignement
+        run: |
+          APK=app/build/outputs/apk/release/app-release.apk
+          unzip -l "$APK" | tee contenu
+          for a in arm64-v8a x86_64; do
+            for l in Tor pontwg portetor wg-go; do grep -q " lib/$a/lib$l.so$" contenu; done
+          done
+          grep -q " assets/geoip$" contenu
+          "$ANDROID_HOME/build-tools/37.0.0/zipalign" -c -P 16 4 "$APK"
+          "$ANDROID_HOME/build-tools/37.0.0/aapt2" dump badging "$APK" | grep -E "^package|dkVersion"
+
+  analyse:
+    name: Analyse statique
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Outils
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends shellcheck
+          python3 -m venv "$RUNNER_TEMP/outils"
+          "$RUNNER_TEMP/outils/bin/pip" install --require-hashes --only-binary :all: \
+            -r outils/analyse.txt
+
+      - name: ShellCheck
+        run: |
+          shellcheck --version
+          git ls-files -z '*.sh' | xargs -0 shellcheck
+
+      - name: Ruff
+        run: '"$RUNNER_TEMP/outils/bin/ruff" check --no-cache outils'
+
+      # En ligne : vérifie aussi que chaque empreinte d'action existe dans
+      # le dépôt annoncé et qu'aucune version figée n'a de faille connue.
+      - name: zizmor
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: '"$RUNNER_TEMP/outils/bin/zizmor" --persona=auditor .github/'

@@ -59,6 +59,7 @@ toucher() { # expression sur le texte ou la description
   p=$(adb shell cat /sdcard/u.xml | tr '>' '\n' | grep -E "(text|content-desc)=\"($1)\"" | sed -n "${2:-1}p" \
     | grep -oP 'bounds="\[\K\d+,\d+\]\[\d+,\d+' | tr '][,' '   ' | awk '{print int(($1+$3)/2), int(($2+$4)/2)}') || true
   [ -n "$p" ] || { echo "introuvable à l'écran : $1" >&2; return 1; }
+  # shellcheck disable=SC2086  # deux nombres
   adb shell input tap $p
 }
 bouton() { adb shell am start -W -f 0x10008000 -n $APP/.MainActivity >/dev/null; sleep 1; toucher 'Home|Connexion'; sleep 1
@@ -111,8 +112,8 @@ echo "Tor relancé par l'application : $(en_marche && echo oui || echo non)"
 
 echec=0
 for p in $phases; do
-  n=$(compter $p "$NOUVEAU" | tee .cache/fuites${ANDROID_SERIAL:-}-$p.txt | wc -l)
-  tout=$(compter $p | tee .cache/restes${ANDROID_SERIAL:-}-$p.txt | wc -l)
+  n=$(compter "$p" "$NOUVEAU" | tee ".cache/fuites${ANDROID_SERIAL:-}-$p.txt" | wc -l)
+  tout=$(compter "$p" | tee ".cache/restes${ANDROID_SERIAL:-}-$p.txt" | wc -l)
   echo "$p : $n émissions hors du tunnel (doit être 0) ; restes d'avant le VPN : $((tout - n))"
   [ "$n" -eq 0 ] || { echec=1; head -5 ".cache/fuites${ANDROID_SERIAL:-}-$p.txt"; }
 done
