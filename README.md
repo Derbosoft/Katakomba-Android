@@ -27,7 +27,8 @@ add a VPN later if you get one. See [Tor alone](#tor-alone).
 - Quick settings tile. English and French.
 
 **Still a prototype**: tested on emulators (Android 8 to 16, GrapheneOS 17), and
-only once, briefly, on a real phone (Tor alone). Do not rely on it for your safety.
+briefly on a real phone (Tor alone, then Proton through Tor). Do not rely on it
+for your safety.
 
 ## Install
 
@@ -86,9 +87,9 @@ says so and links to the setting.
 
 ## Known limits
 
-- On a real phone (arm64), only a short run with Tor alone: no VPN, no network
-  change, battery use not measured. Proton, Mullvad and IVPN accounts were tried
-  on emulators.
+- On a real phone (arm64), only two short runs, on Wi-Fi: Tor alone, then
+  Proton through Tor. Network changes, battery use and deep sleep were not tried
+  there. Mullvad and IVPN accounts were tried on emulators only.
 - No Tor bridges (obfs4, Snowflake): unusable where Tor is blocked.
 - The log is in French only, and shows the server's address.
 
