@@ -83,7 +83,9 @@ says so and links to the setting.
 - Switching to a server with **another address** (another provider or key), or
   turning “Local network” on or off, reopens the tunnel: Android lets traffic
   out for about 15 ms, unless “Block connections without VPN” is on.
-- A connection opened before you tap Connect may finish outside the tunnel.
+- After you tap Connect, Android needs about 50 ms (up to 260 measured on a busy
+  emulator) to steer traffic into the tunnel. A connection opened before that may
+  finish outside it. Wait for “Protected”.
 
 ## Known limits
 
@@ -91,7 +93,7 @@ says so and links to the setting.
   Proton through Tor. Network changes, battery use and deep sleep were not tried
   there. Mullvad and IVPN accounts were tried on emulators only.
 - No Tor bridges (obfs4, Snowflake): unusable where Tor is blocked.
-- The log is in French only, and shows the server's address.
+- The log shows the server's address.
 
 Build instructions, accepted `.conf` files and test tools are described in the
 [French README](README.fr.md).

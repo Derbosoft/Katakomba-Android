@@ -131,8 +131,9 @@ avec les commentaires `# Katakomba-…`. En plus : une adresse `.onion` comme
   6 changements). Avec « blocage total » : aucun. Entre serveurs de même adresse
   le tunnel n'est pas rouvert : aucun non plus. Le serveur de secours automatique
   ne rouvre jamais le tunnel sans le blocage total.
-- Une connexion ouverte avant l'appui sur « Connecter » peut finir hors du
-  tunnel.
+- Après l'appui sur « Connecter », Android met 50 ms environ (jusqu'à 260 mesurées
+  sur un émulateur chargé) à diriger le trafic vers le tunnel. Une connexion
+  ouverte avant peut se terminer en dehors. Attendez « Protégé ».
 
 ## Essais sur émulateur
 
@@ -147,6 +148,9 @@ outils/fuites.sh tor                       # Tor seul ; « Tor » choisi dans l'
 `outils/essai-versions.py` crée un émulateur neuf pour une version d'Android et
 y déroule tout seul le parcours complet : première connexion, relais muet,
 processus tués, réseau coupé, import, tuile, redémarrage.
+
+À chaque modification, GitHub relance les tests unitaires, lint, les essais de la
+porte et la construction de l'APK (`.github/workflows/tests.yml`).
 
 La porte s'essaie aussi sur PC, sans émulateur ni root :
 
@@ -164,7 +168,6 @@ d'un vrai fournisseur : un service `.onion` compte six relais au lieu de trois.
   seul, puis Proton à travers Tor. Changement de réseau, batterie et veille
   profonde n'y ont pas été essayés. Les comptes Mullvad et IVPN n'ont été
   essayés que sur émulateur.
-- Le journal n'existe qu'en français.
 - Pas de ponts Tor (obfs4, Snowflake) : inutilisable là où Tor est bloqué.
 - Pas de comptes de fournisseurs gérés par l'application, à la différence de
   Linux : il faut créer le `.conf` ou le QR code chez le fournisseur.

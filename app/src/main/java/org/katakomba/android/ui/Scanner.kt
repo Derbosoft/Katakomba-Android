@@ -134,7 +134,7 @@ private fun Camera(lu: (String) -> Unit, prete: (Camera) -> Unit) {
                 else CameraSelector.DEFAULT_FRONT_CAMERA
                 prete(p.bindToLifecycle(cycle, dos, apercu, analyse))
             } catch (e: Exception) {
-                Etat.noter("Caméra indisponible : ${e.javaClass.simpleName}")
+                Etat.noter(R.string.j_camera, e.javaClass.simpleName)
             }
         }, ContextCompat.getMainExecutor(c))
         onDispose {

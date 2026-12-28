@@ -91,6 +91,12 @@ def ping(): return "1 received" in sh("ping -c1 -W2 10.64.0.1")
 def tourne(p): return sh(f"pidof {p} || pgrep -x {p}").split()   # pgrep : programme ARM traduit
 
 
+def dans_le_tunnel():
+    """Android ouvre le tunnel, puis y mène le trafic : 50 ms après, jusqu'à 260 si le
+    processeur est chargé.  Avant, l'adresse vue est la vraie ; au-delà d'une seconde, fuite."""
+    attends(lambda: "dev tun0" in sh("ip route get 1.1.1.1 uid 2000"), 1, .05)
+
+
 def sortie(delai=60):
     ip, t = attends(adresse, delai)
     assert ip != reelle, "VRAIE ADRESSE vue : fuite"
@@ -100,7 +106,6 @@ def sortie(delai=60):
 
 def essai(nom, f):
     global rates
-    t = time.time()
     try: d = f() or ""; print(f"ok     {nom} {d}", flush=True)
     except Exception as e:
         rates += 1; print(f"ÉCHEC  {nom} : {type(e).__name__} {str(e)[:300]}", flush=True)
@@ -212,7 +217,7 @@ def retour_tor():
 def application_tuee():
     sh("input keyevent 3"); time.sleep(1); sh(f"kill -9 $(pidof {APP})"); time.sleep(1)
     def revenu(): return tourne("libportetor.so")
-    d = attends(revenu, 100, 2)[1]; sortie(40); return f"relancée en {d:.0f} s"
+    d = attends(revenu, 100, 2)[1]; dans_le_tunnel(); sortie(40); return f"relancée en {d:.0f} s"
 
 
 def tuile():
@@ -220,15 +225,25 @@ def tuile():
     c = APP + "/.Tuile"; sh(f"cmd statusbar add-tile {c}"); sh("cmd statusbar expand-settings"); time.sleep(2)
     sh(f"cmd statusbar click-tile {c}"); time.sleep(3); off = not tourne("libTor.so")
     # Éteint, le trafic sort en clair : ne mesurer qu'une fois le tunnel rouvert.
-    sh(f"cmd statusbar click-tile {c}"); attends(lambda: tourne("libTor.so"), 20); d = sortie(40); sh("cmd statusbar collapse; input keyevent 3")
+    sh(f"cmd statusbar click-tile {c}"); attends(lambda: tourne("libTor.so"), 20)
+    try: dans_le_tunnel(); d = sortie(40)
+    finally: sh("cmd statusbar collapse; input keyevent 3")   # le volet cacherait l'application aux essais suivants
     assert off, "un appui n'a pas arrêté le tunnel"; return d
 
 
 def redemarrage():
-    ouvre(); tape("Settings"); photo("5-reglages"); tape("Start with the phone"); sh("svc power reboot"); time.sleep(8)   # « adb reboot » coupe trop vite : Android 14 en oublie l'accord VPN; adb("wait-for-device", delai=90)
+    ouvre(); tape("Settings"); photo("5-reglages"); tape("Start with the phone"); sh("svc power reboot")   # « adb reboot » coupe trop vite : Android 14 en oublie l'accord VPN
+    time.sleep(8); adb("wait-for-device", delai=90)
     demarre()
     # Avant cela, le trafic sort sans protection : seul le « blocage total » l'empêche.
-    d = attends(lambda: tourne("libportetor.so"), 90)[1]; sortie(40); return f"protégé {d:.0f} s après l'allumage"
+    d = attends(lambda: tourne("libportetor.so"), 90)[1]; dans_le_tunnel(); sortie(40); return f"protégé {d:.0f} s après l'allumage"
+
+
+def journal_traduit():
+    """L'émulateur est en anglais : aucune phrase française, y compris celles du pont."""
+    l = [t for t in journal() if not re.match(r"\d\d:", t)]; assert len(l) > 5, l
+    reste = [t for t in l if re.search("[À-ÿ]| : ", t)]; assert not reste, reste
+    return f"{len(l)} lignes à l'écran"
 
 
 def deconnexion():
@@ -251,7 +266,7 @@ try:
     if not rates:
         for n, f in [("Tor seul", tor_seul), ("un circuit par application", isolement), (".onion", onion), ("UDP", udp),
                      ("porte tuée", tue("libportetor.so")), ("Tor tué", tue("libTor.so")), ("Wi-Fi coupé, puis remis", wifi), ("mode avion", avion),
-                     ("import d'un VPN", importe), ("retour à Tor", retour_tor), ("relais muet", relais_muet), ("application tuée", application_tuee), ("tuile", tuile),
+                     ("import d'un VPN", importe), ("retour à Tor", retour_tor), ("relais muet", relais_muet), ("application tuée", application_tuee), ("tuile", tuile), ("journal en anglais", journal_traduit),
                      ("redémarrage du téléphone", redemarrage), ("déconnexion", deconnexion), ("plantages", plantages)]:
             if re.search(os.environ.get("SEULS", ""), n):
                 for _ in range(int(os.environ.get("FOIS", 1)) if n != "Tor seul" else 1): essai(n, f)

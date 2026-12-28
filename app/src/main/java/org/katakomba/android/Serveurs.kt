@@ -78,7 +78,7 @@ object Serveurs {
             } catch (e: Exception) {
                 // Coffre réinitialisé, fichier abîmé : mis de côté, pas écrasé.
                 f.renameTo(File(c.filesDir, "serveurs.illisible"))
-                Etat.noter("Serveurs illisibles (${e.javaClass.simpleName}) : à importer de nouveau.")
+                Etat.noter(R.string.j_serveurs_illisibles, e.javaClass.simpleName)
             }
         }
         // Version 0.1 : un seul serveur, en clair.

@@ -42,7 +42,7 @@ class ProcessusPorte(private val natifs: File, private val dossier: File) {
                         "pret" -> pret()
                         "uid" -> dire(p, "uid ${mots[1]} ${application?.invoke(mots.drop(2)) ?: -1}")
                         "etat" -> mesure(Mesure(mots[1].toLong(), mots[2].toLong(), mots[3].toInt()))
-                        else -> Etat.noter("Porte : " + ligne.take(200))
+                        else -> Etat.noter(R.string.j_porte, Message.traduire(ligne.take(200)))
                     }
                 }
             } catch (_: IOException) {

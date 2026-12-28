@@ -27,7 +27,7 @@ class ProcessusPont(private val natifs: File) {
                 p.inputStream.bufferedReader().forEachLine { ligne ->
                     val message = ligne.drop(9)
                     // Le chemin de la socket n'apprend rien à personne.
-                    Etat.noter("Pont : " + message.replace(" (unix:${socks.path})", ""))
+                    Etat.noter(R.string.j_pont, Message.traduire(message.replace(" (unix:${socks.path})", "")))
                     // Débuts de ligne garantis par le contrat du pont.
                     if (message.startsWith("Écoute UDP")) pret()
                     if (message.startsWith("Connecté")) lie(true)

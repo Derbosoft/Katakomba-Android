@@ -49,6 +49,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -295,6 +296,7 @@ fun PaysExclus(o: Options, fermer: () -> Unit) {
 @Composable
 fun Journal(fermer: () -> Unit) {
     val c = LocalContext.current
+    val textes = LocalResources.current
     val lignes by Etat.journal.collectAsState()
     val position = rememberLazyListState()
     LaunchedEffect(lignes.size) { if (lignes.isNotEmpty()) position.scrollToItem(lignes.size - 1) }
@@ -303,7 +305,7 @@ fun Journal(fermer: () -> Unit) {
         Entete(R.string.journal, fermer) {
             IconButton({
                 c.getSystemService(ClipboardManager::class.java)
-                    .setPrimaryClip(ClipData.newPlainText("Katakomba", lignes.joinToString("\n")))
+                    .setPrimaryClip(ClipData.newPlainText("Katakomba", lignes.joinToString("\n") { "${it.heure} ${it.message.texte(textes)}" }))
             }) { Icone(R.drawable.s_content_copy, Violet, texte = stringResource(R.string.copier)) }
         }
         LazyColumn(
@@ -312,8 +314,8 @@ fun Journal(fermer: () -> Unit) {
         ) {
             items(lignes) { l ->
                 Row(Modifier.padding(vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(l.take(8), color = Discret, fontSize = 12.sp, fontFamily = FontFamily.Monospace)
-                    Text(l.drop(9), color = Clair, fontSize = 13.sp, lineHeight = 17.sp)
+                    Text(l.heure, color = Discret, fontSize = 12.sp, fontFamily = FontFamily.Monospace)
+                    Text(l.message.texte(textes), color = Clair, fontSize = 13.sp, lineHeight = 17.sp)
                 }
             }
         }
@@ -323,8 +325,8 @@ fun Journal(fermer: () -> Unit) {
 /** Katakomba et ce qu'il embarque : licences libres, textes complets. */
 @Composable
 fun Licences(fermer: () -> Unit) {
-    val c = LocalContext.current
-    val lignes = remember { c.resources.openRawResource(R.raw.licences).bufferedReader().use { it.readLines() } }
+    val textes = LocalResources.current
+    val lignes = remember { textes.openRawResource(R.raw.licences).bufferedReader().use { it.readLines() } }
     androidx.activity.compose.BackHandler(onBack = fermer)
     Column(Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
         Entete(R.string.licences, fermer) {}

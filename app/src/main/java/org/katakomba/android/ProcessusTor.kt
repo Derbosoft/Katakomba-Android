@@ -50,7 +50,7 @@ class ProcessusTor(private val natifs: File, private val dossier: File) {
                     val n = BOOTSTRAP.find(ligne)?.groupValues?.get(1)?.toInt()
                     if (n != null) avancement(n)
                     else if (("[warn]" in ligne || "[err]" in ligne) && ATTENDU !in ligne) {
-                        Etat.noter("Tor : " + ligne.substringAfter("] ").take(200))
+                        Etat.noter(R.string.j_tor, ligne.substringAfter("] ").take(200))
                     }
                 }
             } catch (_: java.io.IOException) {

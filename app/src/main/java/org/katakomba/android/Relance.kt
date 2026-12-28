@@ -23,10 +23,10 @@ class Relance : BroadcastReceiver() {
         if (TunnelService.actif) return
         val raison = when (intent.action) {
             Intent.ACTION_BOOT_COMPLETED ->
-                if (Options.courantes.value.demarrage) "Démarrage du téléphone." else return
+                if (Options.courantes.value.demarrage) R.string.j_telephone else return
             Intent.ACTION_MY_PACKAGE_REPLACED ->
-                if (voulu(c)) "Application mise à jour." else return
-            else -> "Application tuée par Android : relance."
+                if (voulu(c)) R.string.j_mise_a_jour else return
+            else -> R.string.j_tuee
         }
         // Jamais d'écran d'autorisation depuis l'arrière-plan.
         if (Serveurs.courant() == null || VpnService.prepare(c) != null) return
@@ -48,7 +48,7 @@ class Relance : BroadcastReceiver() {
         fun reprendre(c: Context) {
             if (TunnelService.actif || !voulu(c)) return
             if (Serveurs.courant() == null || VpnService.prepare(c) != null) return
-            Etat.noter("Reprise du tunnel.")
+            Etat.noter(R.string.j_reprise)
             TunnelService.demarrer(c)
         }
 
