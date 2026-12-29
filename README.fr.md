@@ -16,8 +16,8 @@ ajouter un VPN plus tard si on en prend un. Voir [Tor seul](#tor-seul).
 ![Écrans de l'application](captures/ecrans.png)
 
 - **Trajet** : le chemin d'un paquet, du téléphone à Internet, avec le logo du
-  VPN. Chaque étape s'allume à son tour, et un point passe quand des données
-  circulent.
+  VPN et son protocole (WireGuard). Chaque étape s'allume à son tour, et un
+  point passe quand des données circulent.
 - **Serveurs** : autant que voulu, importés d'un fichier `.conf`, d'un QR code
   filmé ou d'une image de QR code.
 - **Serveur de secours** : passe au suivant après 45 s sans réponse.

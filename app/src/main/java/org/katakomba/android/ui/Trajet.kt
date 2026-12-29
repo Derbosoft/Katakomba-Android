@@ -47,6 +47,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -62,6 +63,7 @@ private val TUNNEL = 54.dp
 /** Une étape du trajet : un logo en couleurs, ou une icône à teinter. */
 private class Etape(
     val nom: String, @DrawableRes val dessin: Int, val logo: Boolean = false, val drapeau: String? = null,
+    val protocole: String? = null,
 )
 
 /** Le logo du fournisseur, ou null : serveur personnel, .onion. */
@@ -88,7 +90,7 @@ fun Trajet(vue: Vue, serveur: Serveur) {
             val logo = logo(serveur)
             add(Etape(
                 if (logo == null) "VPN" else Noms.fournisseur(serveur.conf), logo ?: R.drawable.s_dns,
-                logo != null, serveur.pays?.let(Noms::drapeau),
+                logo != null, serveur.pays?.let(Noms::drapeau), "WireGuard",
             ))
         }
         add(Etape("Internet", R.drawable.s_public))
@@ -102,7 +104,7 @@ fun Trajet(vue: Vue, serveur: Serveur) {
     }
     val attente = vue.phase in setOf(Phase.TOR, Phase.POIGNEE, Phase.MUET)
     val connecte = vue.phase == Phase.CONNECTE
-    val description = etapes.joinToString { it.nom }
+    val description = etapes.joinToString { listOfNotNull(it.nom, it.protocole).joinToString(" ") }
     val teinte by animateColorAsState(couleur(vue.phase), tween(500), label = "trajet")
     BoxWithConstraints(
         Modifier.fillMaxWidth().widthIn(max = 460.dp).clearAndSetSemantics { contentDescription = description },
@@ -114,17 +116,28 @@ fun Trajet(vue: Vue, serveur: Serveur) {
             etapes.forEachIndexed { i, e ->
                 Column(
                     Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(9.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Noeud(e, i < allumees, teinte)
                     Text(
-                        e.nom, color = if (i < allumees) Clair else Discret, fontSize = texte,
-                        letterSpacing = 0.sp, maxLines = 1, softWrap = false,
+                        e.nom, Modifier.padding(top = 8.dp), color = if (i < allumees) Clair else Discret, fontSize = texte,
+                        letterSpacing = 0.sp, lineHeight = 1.4.em, maxLines = 1, softWrap = false,
                     )
+                    if (e.protocole != null) Protocole(e.protocole, i < allumees, texte * .82f)
                 }
             }
         }
     }
+}
+
+/** Le protocole du VPN.  Ni vert ni orange : ce n'est pas un état. */
+@Composable
+private fun Protocole(nom: String, allume: Boolean, taille: TextUnit) {
+    val c by animateColorAsState(if (allume) Cyan else Discret, tween(500), label = "protocole")
+    Text(
+        nom, Modifier.clip(CircleShape).background(c.copy(alpha = .14f)).padding(horizontal = 5.dp, vertical = 1.dp),
+        color = c, fontSize = taille, letterSpacing = 0.sp, lineHeight = 1.4.em, maxLines = 1, softWrap = false,
+    )
 }
 
 @Composable

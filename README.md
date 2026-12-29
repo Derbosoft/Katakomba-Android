@@ -16,7 +16,8 @@ add a VPN later if you get one. See [Tor alone](#tor-alone).
 ![App screens](captures/ecrans.png)
 
 - **Path**: the way a packet goes, from the phone to the Internet, with your
-  VPN's logo. Each step lights up in turn, and a dot passes when data flows.
+  VPN's logo and protocol (WireGuard). Each step lights up in turn, and a dot
+  passes when data flows.
 - **Servers**: as many as you like, from a `.conf` file, a scanned QR code or a
   picture of one.
 - **Backup server**: moves to the next one after 45 s without an answer.
