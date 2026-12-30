@@ -137,7 +137,7 @@ def installe():
 def tor_seul():
     ouvre(); photo("1-accueil"); tape("No VPN.*"); tape("Connect")
     tape("OK", 6, False); attends(lambda: tourne("libTor.so"), 20)
-    d = sortie(); ouvre(); assert phase() == "Protected", phase(); photo("2-tor"); return d
+    dans_le_tunnel(); d = sortie(); ouvre(); assert phase() == "Protected", phase(); photo("2-tor"); return d
 
 
 def isolement():

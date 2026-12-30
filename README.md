@@ -91,8 +91,11 @@ says so and links to the setting.
 ## Known limits
 
 - On a real phone (arm64), only two short runs, on Wi-Fi: Tor alone, then
-  Proton through Tor. Network changes, battery use and deep sleep were not tried
-  there. Mullvad and IVPN accounts were tried on emulators only.
+  Proton through Tor. Mullvad and IVPN accounts were tried on emulators only.
+- Deep sleep (11 minutes, forced, phone plugged in) and short Wi-Fi cuts were
+  tried on a Galaxy A10 (Android 11), with Tor alone and an unpublished 32-bit
+  build: the tunnel held, and came back within about 5 s. Real battery drain,
+  runs of several hours and Wi-Fi/mobile switching were not measured.
 - No Tor bridges (obfs4, Snowflake): unusable where Tor is blocked.
 - The log shows the server's address.
 
