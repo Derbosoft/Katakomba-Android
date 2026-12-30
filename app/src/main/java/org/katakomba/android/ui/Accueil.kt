@@ -66,6 +66,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
 import org.katakomba.android.Phase
 import org.katakomba.android.R
@@ -265,8 +268,12 @@ private fun GrosBouton(vue: Vue, appui: () -> Unit) {
 @Composable
 private fun Duree(depuis: Long) {
     var maintenant by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
-    LaunchedEffect(depuis) {
-        while (true) { maintenant = SystemClock.elapsedRealtime(); delay(1000) }
+    val cycle = LocalLifecycleOwner.current
+    // Écran éteint ou application en arrière-plan : le chronomètre s'arrête.
+    LaunchedEffect(depuis, cycle) {
+        cycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) { maintenant = SystemClock.elapsedRealtime(); delay(1000) }
+        }
     }
     Text(
         DateUtils.formatElapsedTime((maintenant - depuis).coerceAtLeast(0) / 1000),
