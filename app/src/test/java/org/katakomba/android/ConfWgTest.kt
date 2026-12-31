@@ -131,12 +131,10 @@ class ConfWgTest {
         }
     }
 
-    /** Rouvrir le tun laisse passer des paquets : seulement s'il le faut. */
-    @Test fun memeTunEntreServeursDUnCompte() {
-        val c = ConfWg.lire(conf())
-        assertEquals(c.forme, ConfWg.lire(conf(endpoint = "146.70.1.2:51820")).forme)
-        assertNotEquals(c.forme, ConfWg.lire(conf(adresse = "10.2.0.3/32")).forme)
-        assertNotEquals(c.forme, ConfWg.lire(conf(dns = "10.2.0.9")).forme)
-        assertNotEquals(c.forme, ConfWg.lire(conf(interfaceEnPlus = "MTU = 1380")).forme)
+    /** Le tun garde son adresse ; `wg/traduction` lit cette ligne. */
+    @Test fun reglesDeTraduction() {
+        assertEquals("10.111.222.1 198.18.0.1 10.2.0.2 10.2.0.1 1320", ConfWg.lire(conf()).regles())
+        val c = ConfWg.lire(conf(adresse = "10.2.0.3/32", dns = "ailleurs.example", interfaceEnPlus = "MTU = 1380"))
+        assertEquals("10.111.222.1 198.18.0.1 10.2.0.3 9.9.9.9 1380", c.regles())
     }
 }

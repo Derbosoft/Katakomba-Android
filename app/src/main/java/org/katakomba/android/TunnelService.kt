@@ -52,9 +52,8 @@ class TunnelService : VpnService() {
     private var options = Options()
     private var optionsTor = emptyList<String>()
     private var tun: ParcelFileDescriptor? = null
-    private var tunPour: FormeTun? = null     // de quoi `tun` est fait
     private var tunLocal = false
-    private var poste = -1                    // tunnel wireguard-go
+    private var wireGuard = false             // en marche
     private var portPont = 0
     private var portWg = 0
     private var torPret = false
@@ -210,24 +209,22 @@ class TunnelService : VpnService() {
         }
     }
 
-    private fun verrouille() = Build.VERSION.SDK_INT >= 29 && isLockdownEnabled
-
     /**
      * Met le tun en place pour `s`.  Android remplace mal un tun : il abat
      * l'ancien avant d'avoir posé les routes du nouveau, et tout passe en clair
-     * pendant 20 ms (Vpn.establish, sauf « blocage total »).  Le même sert donc
-     * d'un serveur à l'autre tant que l'adresse ne change pas, ce qui est le cas
-     * entre serveurs d'un même compte.
+     * 10 à 20 ms (Vpn.establish, sauf « blocage total »).  Le même sert donc à
+     * tous les serveurs ; seul le réglage « réseau local » en change.
      */
     private fun ouvrir(s: Serveur, secours: Boolean): Boolean {
-        if (memeTun(s)) {
+        if (tun != null && tunLocal == options.local) {
+            // Un seul lecteur du tun à la fois.
             arreterWireGuard()
+            if (s.torSeul) arreterPont() else arreterPorte()
         } else {
             if (tun != null) Etat.noter(R.string.j_rouvert)
-            val ouvert = ouvrirTun(s.forme) ?: return false
+            val ouvert = ouvrirTun() ?: return false
             fermerTun()
             tun = ouvert
-            tunPour = s.forme
             tunLocal = options.local
         }
         serveur = s
@@ -238,25 +235,21 @@ class TunnelService : VpnService() {
         return true
     }
 
-    private fun memeTun(s: Serveur) =
-        tun != null && tunLocal == options.local && tunPour == s.forme
-
-    private fun ouvrirTun(c: FormeTun): ParcelFileDescriptor? {
+    private fun ouvrirTun(): ParcelFileDescriptor? {
         val b = Builder()
             .setSession(getString(R.string.app))
-            .setMtu(c.mtu)
-            .addAddress(c.adresse, 32)
+            .setMtu(Tun.MTU)
+            .addAddress(Tun.ADRESSE, 32)
+            .addDnsServer(Tun.DNS)
             // Pas d'adresse IPv6 : Android bloque alors tout l'IPv6.
             .addDisallowedApplication(packageName)
             .setBlocking(true)
             .setConfigureIntent(ecran())
-        // Sans DNS dans le .conf, Android prendrait celui du Wi-Fi.
-        val dns = c.dns.ifEmpty { listOf(DNS_DEFAUT) }
-        for (d in dns) b.addDnsServer(d)
         if (options.local) {
             for ((ip, prefixe) in Routes.horsLocal()) b.addRoute(ip, prefixe)
-            // Souvent en 10.x : il doit rester dans le tunnel.
-            for (d in dns) b.addRoute(d, 32)
+            // DNS des fournisseurs, souvent en 10.x : visés directement, ils
+            // doivent rester dans le tunnel.
+            for (d in Serveurs.liste.value.flatMap { it.conf.dns }.toSet()) b.addRoute(d, 32)
         } else {
             b.addRoute("0.0.0.0", 0)
         }
@@ -412,7 +405,7 @@ class TunnelService : VpnService() {
                 executer {
                     if (numero == numeroPont) {
                         pontPret = true
-                        if (poste < 0) monterWireGuard()
+                        if (!wireGuard) monterWireGuard()
                     }
                 }
             },
@@ -449,14 +442,14 @@ class TunnelService : VpnService() {
     }
 
     private fun monterWireGuard() {
-        val reglages = serveur!!.conf.reglagesWg(portPont, portWg, options.maintien)
+        val conf = serveur!!.conf
         // Une copie : wireguard-go ferme la sienne, le tun lui survit.
         poignee.oublier()
-        val p = WireGuard.demarrer(tun!!.dup().detachFd(), reglages)
-        if (p >= 0) {
-            poste = p
-            return
-        }
+        val p = WireGuard.demarrer(
+            tun!!.dup().detachFd(), conf, conf.reglagesWg(portPont, portWg, options.maintien),
+        )
+        wireGuard = p >= 0
+        if (wireGuard) return
         // Presque toujours un port pris entre-temps par une autre application.
         Etat.noter(R.string.j_wireguard, p)
         portPont = 0
@@ -527,8 +520,8 @@ class TunnelService : VpnService() {
 
     /** Le tun reste ouvert, sans issue. */
     private fun arreterWireGuard() {
-        if (poste >= 0) WireGuard.arreter(poste)
-        poste = -1
+        if (wireGuard) WireGuard.arreter()
+        wireGuard = false
     }
 
     private fun fermerTun() {
@@ -562,8 +555,8 @@ class TunnelService : VpnService() {
         if (phase == Phase.TOR) debloquerTor()
         if (portePrete && torPret && phase != Phase.SANS_RESEAU) {
             surveillerPorte(phase)
-        } else if (poste >= 0 && torPret && phase != Phase.SANS_RESEAU) {
-            val m = WireGuard.mesurer(poste)
+        } else if (wireGuard && torPret && phase != Phase.SANS_RESEAU) {
+            val m = WireGuard.mesurer()
             Etat.changer { it.copy(recus = m.recus, emis = m.emis) }
             val fraiche = poignee.fraiche(m.poignee, SystemClock.elapsedRealtime())
             // Une session WireGuard survit à la coupure du pont : la poignée
@@ -614,14 +607,10 @@ class TunnelService : VpnService() {
         nouveauCircuit()
     }
 
-    /**
-     * Serveur suivant quand celui-ci ne répond pas.  Rouvrir le tun laisse
-     * passer quelques paquets : jamais sans l'utilisateur, sauf si le « blocage
-     * total » d'Android les retient.
-     */
+    /** Serveur suivant quand celui-ci ne répond pas. */
     private fun basculer() {
         if (!options.bascule || SystemClock.elapsedRealtime() - essaiDepuis < BASCULE) return
-        val s = Serveurs.suivant(serveur!!) { memeTun(it) || verrouille() } ?: return
+        val s = Serveurs.suivant(serveur!!) ?: return
         Etat.noter(R.string.j_ne_repond_pas, serveur!!.nom)
         changer(s, secours = s.id != Serveurs.courant()?.id)
     }
@@ -858,7 +847,6 @@ class TunnelService : VpnService() {
         private const val OUBLIER = "org.katakomba.android.OUBLIER"
         private const val CANAL = "tunnel"
         private const val ALERTES = "alertes"
-        private const val DNS_DEFAUT = "9.9.9.9"
         private const val BASCULE = 45_000L   // ms sans réponse avant le secours
         private const val TIRAGES = 3
         private const val SILENCE = 8_000L    // ms sans que Tor avance

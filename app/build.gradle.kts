@@ -57,8 +57,6 @@ android {
         // disque à l'installation, pas lus dans l'APK.
         jniLibs {
             useLegacyPackaging = true
-            // wg et wg-quick : pour téléphones rootés, inutiles ici.
-            excludes += listOf("**/libwg.so", "**/libwg-quick.so")
             keepDebugSymbols += listOf("**/libTor.so", "**/libpontwg.so", "**/libportetor.so")
         }
     }
@@ -66,9 +64,6 @@ android {
 }
 
 dependencies {
-    // wireguard-go officiel ; seule sa bibliothèque native est utilisée.
-    implementation("com.wireguard.android:tunnel:1.0.20260102")
-
     implementation(platform("androidx.compose:compose-bom:2026.12.00"))
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.ui:ui")

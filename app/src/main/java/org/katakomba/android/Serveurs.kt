@@ -21,13 +21,6 @@ class Serveur(val id: String, val nom: String, val texte: String) {
     val pays: String? get() = Noms.pays(nom)
     /** Tor seul, sans VPN : `conf` n'a alors pas de sens. */
     val torSeul get() = id == Serveurs.TOR
-    val forme get() = if (torSeul) FORME_TOR else conf.forme
-
-    private companion object {
-        /** MTU et DNS : ceux de `porte/` (porte.rs, dns.rs).  Adresse prise à
-         *  l'écart des réseaux domestiques courants. */
-        val FORME_TOR = FormeTun("10.111.222.1", listOf("198.18.0.1"), 8500)
-    }
 }
 
 /**
@@ -56,11 +49,11 @@ object Serveurs {
     fun choix(liste: List<Serveur>, choisi: String?): Serveur? =
         if (choisi == TOR) torSeul else liste.find { it.id == choisi } ?: liste.firstOrNull()
 
-    /** Le premier serveur qui convient après `s`, en boucle, ou null. */
-    fun suivant(s: Serveur, convient: (Serveur) -> Boolean): Serveur? {
+    /** Le serveur après `s`, en boucle, ou null s'il est seul. */
+    fun suivant(s: Serveur): Serveur? {
         val l = _liste.value
         val i = l.indexOfFirst { it.id == s.id }
-        return (l.drop(i + 1) + l.take(maxOf(i, 0))).firstOrNull(convient)
+        return (l.drop(i + 1) + l.take(maxOf(i, 0))).firstOrNull()
     }
 
     private fun fichier(c: Context) = File(c.filesDir, "serveurs.bin")

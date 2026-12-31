@@ -51,7 +51,6 @@
     <string name="r_demarrage">Démarrer avec le téléphone</string>
     <string name="r_prevenir">Prévenir en cas de coupure</string>
     <string name="r_bascule">Serveur de secours</string>
-    <string name="r_bascule_limite">Même fournisseur seulement, sans le blocage total</string>
     <string name="r_local">Réseau local</string>
     <string name="r_local_verrou">Sans effet avec le blocage total</string>
     <string name="r_vitesse">Circuit Tor</string>
@@ -75,7 +74,6 @@
     <string name="a_demarrage">Katakomba se connecte tout seul quand le téléphone s\'allume.</string>
     <string name="a_prevenir">Une notification si la connexion tombe plus de 30 secondes, puis une autre à son retour.</string>
     <string name="a_bascule">Si votre serveur ne répond pas pendant 45 secondes, Katakomba passe au suivant de la liste.</string>
-    <string name="a_bascule_limite">Sans le blocage total, seulement entre serveurs du même fournisseur.</string>
     <string name="a_local">Imprimante, télé ou box restent joignables chez vous. Ce trafic-là ne passe pas par Tor.</string>
     <string name="a_vitesse">Le circuit est le chemin pris dans Tor. S\'il est plus lent que votre limite, Katakomba en cherche un autre, trois fois au plus.</string>
     <string name="a_vitesse_libre">garde le circuit, même lent.</string>
@@ -118,7 +116,7 @@
     <string name="j_aucun_serveur">Aucun serveur.</string>
     <string name="j_autorisation">Android refuse le tunnel : autorisation VPN absente.</string>
     <string name="j_bloque">Trafic bloqué jusqu\'à la connexion.</string>
-    <string name="j_rouvert">Autre adresse : le tunnel est rouvert.</string>
+    <string name="j_rouvert">Réseau local : le tunnel est rouvert.</string>
     <string name="j_serveur">Serveur : %1$s</string>
     <string name="j_secours">Serveur de secours : %1$s</string>
     <string name="j_tor_demarre">Démarrage de Tor.</string>

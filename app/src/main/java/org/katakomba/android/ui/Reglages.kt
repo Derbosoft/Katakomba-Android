@@ -116,13 +116,8 @@ fun Reglages(
                 changer(true) { it.copy(prevenir = v) }
             }
             // Tor seul : pas de serveur, donc ni secours ni circuit à lui choisir.
-            // Sans blocage total, pas de secours vers un serveur d'une autre adresse.
-            val liste by Serveurs.liste.collectAsState()
-            val limite = o.bascule && !vue.verrou && vue.phase != Phase.ARRETE &&
-                liste.any { it.forme != liste.first().forme }
             if (!torSeul) Interrupteur(
                 R.drawable.s_swap_horiz, Vert, stringResource(R.string.r_bascule), o.bascule,
-                if (limite) stringResource(R.string.r_bascule_limite) else null,
             ) { v -> changer(true) { it.copy(bascule = v) } }
             Interrupteur(
                 R.drawable.s_home, Orange, stringResource(R.string.r_local), o.local,

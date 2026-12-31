@@ -1,2 +1,2 @@
-# Fonctions natives de wireguard-go, appelées par réflexion (WireGuard.kt).
--keep class com.wireguard.android.backend.GoBackend { native <methods>; }
+# Appelées par leur nom depuis wg/jni.c.
+-keepclasseswithmembernames class org.katakomba.android.WireGuard { native <methods>; }

@@ -69,10 +69,5 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
-
-        <!-- Service de la bibliothèque WireGuard : le nôtre le remplace. -->
-        <service
-            android:name="com.wireguard.android.backend.GoBackend$VpnService"
-            tools:node="remove" />
     </application>
 </manifest>

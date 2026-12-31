@@ -22,9 +22,17 @@ class ConfRefusee(val motifs: List<Motif>) : Exception(motifs.joinToString()) {
     constructor(quoi: Motif.Quoi) : this(listOf(Motif(quoi)))
 }
 
-/** Ce dont un tun est fait : deux serveurs de même forme partagent le même,
- *  sans qu'il soit rouvert. */
-data class FormeTun(val adresse: String, val dns: List<String>, val mtu: Int)
+/**
+ * Le tun, le même pour tous les serveurs et pour Tor seul : il n'est jamais
+ * remplacé.  `wg/traduction` met à la place l'adresse et le DNS du fournisseur.
+ * MTU et DNS : ceux de `porte/` (porte.rs, dns.rs).  Adresse prise à l'écart des
+ * réseaux domestiques courants.
+ */
+object Tun {
+    const val ADRESSE = "10.111.222.1"
+    const val DNS = "198.18.0.1"
+    const val MTU = 8500
+}
 
 /**
  * Un fichier .conf WireGuard, contrôlé.  Mêmes règles que `analyser_wg` de
@@ -47,7 +55,8 @@ data class ConfWg(
     /** Jamais les clés, même par accident dans un journal. */
     override fun toString() = "ConfWg($emballage, $serveur)"
 
-    val forme get() = FormeTun(adresse, dns, mtu)
+    /** Du tun vers ce fournisseur (wg/traduction). */
+    fun regles() = "${Tun.ADRESSE} ${Tun.DNS} $adresse ${dns.firstOrNull() ?: DNS_DEFAUT} $mtu"
 
     /** Options du pont (voir katakomba/pont/src/main.rs). */
     fun optionsPont(): List<String> = buildList {
@@ -74,6 +83,7 @@ data class ConfWg(
     companion object {
         const val TAILLE_MAX = 20_000
         const val MTU_DEFAUT = 1320
+        private const val DNS_DEFAUT = "9.9.9.9"
         private val MTU = 1280..1420
         private val EMBALLAGES = listOf("proton", "ivpn", "mullvad")
         private val SCRIPTS = setOf("preup", "postup", "predown", "postdown")

@@ -39,7 +39,7 @@ private val EXPLICATIONS = listOf(
     Explication(R.drawable.s_shield, Orange, R.string.r_blocage, listOf(R.string.a_blocage, R.string.a_blocage_prix)),
     Explication(R.drawable.s_bolt, Orange, R.string.r_demarrage, listOf(R.string.a_demarrage)),
     Explication(R.drawable.s_notifications_active, Cyan, R.string.r_prevenir, listOf(R.string.a_prevenir)),
-    Explication(R.drawable.s_swap_horiz, Vert, R.string.r_bascule, listOf(R.string.a_bascule, R.string.a_bascule_limite)),
+    Explication(R.drawable.s_swap_horiz, Vert, R.string.r_bascule, listOf(R.string.a_bascule)),
     Explication(R.drawable.s_home, Orange, R.string.r_local, listOf(R.string.a_local)),
     Explication(
         R.drawable.s_speed, Cyan, R.string.r_vitesse, listOf(R.string.a_vitesse),

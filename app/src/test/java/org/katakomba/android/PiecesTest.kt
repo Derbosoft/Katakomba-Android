@@ -48,7 +48,7 @@ class PiecesTest {
         assertEquals("a", Serveurs.choix(listOf(a), "disparu")!!.id)
         assertTrue(Serveurs.choix(emptyList(), Serveurs.TOR)!!.torSeul)
         assertTrue(Serveurs.choix(listOf(a), Serveurs.TOR)!!.torSeul)
-        assertTrue(!a.torSeul && a.forme != Serveurs.torSeul.forme)
+        assertTrue(!a.torSeul)
         assertNull(Serveurs.torSeul.pays)
     }
 
