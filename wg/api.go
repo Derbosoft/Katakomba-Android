@@ -14,6 +14,7 @@ import "C"
 
 import (
 	"fmt"
+	"runtime/debug"
 	"strconv"
 	"strings"
 	"unsafe"
@@ -73,6 +74,8 @@ func wgArreter() {
 	if actuel != nil {
 		actuel.Close()
 		actuel = nil
+		// Sans quoi Go garde les tampons des tunnels passés : 250 Mo.
+		debug.FreeOSMemory()
 	}
 }
 
