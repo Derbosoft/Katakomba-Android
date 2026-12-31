@@ -29,8 +29,8 @@ ajouter un VPN plus tard si on en prend un. Voir [Tor seul](#tor-seul).
 - Tuile dans les réglages rapides ; français et anglais.
 
 **Reste un prototype** : essayé sur émulateur (Android 8 à 16, GrapheneOS 17), et
-brièvement sur un vrai téléphone (Tor seul, puis Proton à travers Tor). N'y
-confiez pas votre sécurité.
+sur très peu de vrais téléphones (Tor seul, puis Proton, Mullvad et IVPN à
+travers Tor). N'y confiez pas votre sécurité.
 
 ## Installer
 
@@ -164,14 +164,16 @@ d'un vrai fournisseur : un service `.onion` compte six relais au lieu de trois.
 
 ## Limites connues
 
-- Sur un vrai téléphone (arm64), deux courts essais seulement, en Wi-Fi : Tor
-  seul, puis Proton à travers Tor. Les comptes Mullvad et IVPN n'ont été
-  essayés que sur émulateur.
-- La veille profonde (11 minutes, forcée, téléphone branché) et de courtes
-  coupures Wi-Fi ont été essayées sur un Galaxy A10 (Android 11), avec Tor seul
-  et une version 32 bits non publiée : le tunnel a tenu, et il est revenu en 5 s
-  environ. L'usure réelle de la batterie, les essais de plusieurs heures et le
-  passage du Wi-Fi au réseau mobile n'ont pas été mesurés.
+- Peu de vrais téléphones essayés (arm64), en Wi-Fi seulement : Tor seul,
+  Mullvad et IVPN à travers Tor sur un Galaxy A10 (LineageOS 24 non officiel,
+  Android 17), et un court essai seulement avec Proton.
+- Un seul essai long, sur ce Galaxy A10 : 12 h 45 en veille profonde forcée,
+  téléphone branché, avec IVPN. Aucun redémarrage, et la sortie était celle du
+  VPN aux 26 contrôles, un toutes les 30 minutes : une coupure très brève a pu
+  passer inaperçue. Après des coupures Wi-Fi de 3 à 15 s, le tunnel est revenu
+  en 6 s environ.
+- L'usure réelle de la batterie et le passage du Wi-Fi au réseau mobile n'ont
+  pas été mesurés.
 - Pas de ponts Tor (obfs4, Snowflake) : inutilisable là où Tor est bloqué.
 - Pas de comptes de fournisseurs gérés par l'application, à la différence de
   Linux : il faut créer le `.conf` ou le QR code chez le fournisseur.

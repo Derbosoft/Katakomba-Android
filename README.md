@@ -28,8 +28,8 @@ add a VPN later if you get one. See [Tor alone](#tor-alone).
 - Quick settings tile. English and French.
 
 **Still a prototype**: tested on emulators (Android 8 to 16, GrapheneOS 17), and
-briefly on a real phone (Tor alone, then Proton through Tor). Do not rely on it
-for your safety.
+on very few real phones (Tor alone, then Proton, Mullvad and IVPN through Tor).
+Do not rely on it for your safety.
 
 ## Install
 
@@ -90,12 +90,14 @@ says so and links to the setting.
 
 ## Known limits
 
-- On a real phone (arm64), only two short runs, on Wi-Fi: Tor alone, then
-  Proton through Tor. Mullvad and IVPN accounts were tried on emulators only.
-- Deep sleep (11 minutes, forced, phone plugged in) and short Wi-Fi cuts were
-  tried on a Galaxy A10 (Android 11), with Tor alone and an unpublished 32-bit
-  build: the tunnel held, and came back within about 5 s. Real battery drain,
-  runs of several hours and Wi-Fi/mobile switching were not measured.
+- Few real phones tried (arm64), on Wi-Fi only: Tor alone, Mullvad and IVPN
+  through Tor on a Galaxy A10 (unofficial LineageOS 24, Android 17), and only a
+  short run with Proton.
+- One long run, on that Galaxy A10: 12 h 45 in forced deep sleep, plugged in,
+  with IVPN. No restart, and the exit was the VPN's at all 26 checks, one every
+  30 minutes: a very short cut could have gone unseen. After Wi-Fi cuts of 3 to
+  15 s, the tunnel came back within about 6 s.
+- Real battery drain and Wi-Fi/mobile switching were not measured.
 - No Tor bridges (obfs4, Snowflake): unusable where Tor is blocked.
 - The log shows the server's address.
 
