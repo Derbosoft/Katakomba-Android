@@ -76,7 +76,7 @@ chemin = VRAI or dossier + "/socks"
 if not VRAI: threading.Thread(target=faux_tor, args=(chemin,), daemon=True).start()
 tun = os.open("/dev/net/tun", os.O_RDWR)
 fcntl.ioctl(tun, 0x400454CA, struct.pack("16sH", b"tun0", 0x1001))
-sh("ip link set lo up; ip addr add 10.111.222.1/32 dev tun0; ip link set tun0 mtu 8500 up; ip route add default dev tun0")
+sh("ip link set lo up; ip addr add 10.111.222.1/32 dev tun0; ip link set tun0 mtu 1320 up; ip route add default dev tun0")
 if VRAI:
     open(dossier + "/resolv", "w").write(f"nameserver {DNS}\n")
     sh(f"mount --bind {dossier}/resolv $(realpath /etc/resolv.conf)")

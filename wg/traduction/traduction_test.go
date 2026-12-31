@@ -251,6 +251,26 @@ func TestQUICDUnAutreTunnel(t *testing.T) {
 	sort(t, x, dgram(ici, site, 4001, 9999, []byte{0x5a, 1, 2, 3})) // pas QUIC
 }
 
+// Le DNS du fournisseur, en fragments : tous gardent la même adresse.
+func TestFragmentsDuDNS(t *testing.T) {
+	x := neuf(t, "1320")
+	for port, vise := range map[uint16]string{4000: dnsIci, 4001: dnsLa} {
+		sort(t, x, dgram(ici, vise, port, 53, nil))
+		tout := dgram(dnsLa, la, 53, port, make([]byte, 2000))[20:]
+		for i, s := range [][]byte{tout[:1200], tout[1200:]} {
+			p := ip(udp, dnsLa, la, s)
+			gros.PutUint16(p[4:], port)
+			gros.PutUint16(p[6:], uint16(i*1200/8|(1-i)<<13))
+			gros.PutUint16(p[10:], 0)
+			gros.PutUint16(p[10:], total(p[:20], 0))
+			if !x.entrant(p) {
+				t.Fatal("fragment écarté")
+			}
+			bouts(t, p, vise, ici)
+		}
+	}
+}
+
 func TestRefuses(t *testing.T) {
 	x := neuf(t, "1320")
 	if ok, _ := x.sortant(dgram("192.168.1.20", site, 1, 2, nil)); ok {

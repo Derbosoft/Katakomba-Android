@@ -14,8 +14,8 @@ use std::io::{Error, ErrorKind, Read, Write};
 use std::os::fd::{AsRawFd, OwnedFd, RawFd};
 use std::os::unix::net::UnixStream;
 
-/// Celle du tun (Serveur.kt).  Grande : rien ne sort tel quel sur le réseau, et
-/// moins de paquets, c'est moins de réveils.
+/// Au moins celle du tun (ConfWg.kt) ; la taille annoncée par l'application
+/// borne les segments TCP.
 const MTU: usize = 8500;
 const TAMPON: usize = 64 * 1024;
 const FLUX_MAX: usize = 512;

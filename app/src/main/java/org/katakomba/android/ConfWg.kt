@@ -25,13 +25,14 @@ class ConfRefusee(val motifs: List<Motif>) : Exception(motifs.joinToString()) {
 /**
  * Le tun, le même pour tous les serveurs et pour Tor seul : il n'est jamais
  * remplacé.  `wg/traduction` met à la place l'adresse et le DNS du fournisseur.
- * MTU et DNS : ceux de `porte/` (porte.rs, dns.rs).  Adresse prise à l'écart des
- * réseaux domestiques courants.
+ * DNS : celui de `porte/` (dns.rs).  Adresse prise à l'écart des réseaux
+ * domestiques courants.  MTU : celui de presque tous les serveurs ; plus grand,
+ * Android ouvre moins vite sa fenêtre de réception (1 Mo : 0,2 s de plus).
  */
 object Tun {
     const val ADRESSE = "10.111.222.1"
     const val DNS = "198.18.0.1"
-    const val MTU = 8500
+    const val MTU = ConfWg.MTU_DEFAUT
 }
 
 /**

@@ -49,6 +49,9 @@ type Tun struct {
 	// Flux dont l'application a visé le DNS fixe : seules leurs réponses sont
 	// traduites, car 9.9.9.9 ou 1.1.1.1 peuvent aussi être visés pour eux-mêmes.
 	dnsTCP, dnsUDP, dnsICMP table
+	// De même pour les paquets reçus en fragments, par identifiant : seul le
+	// premier porte un port.
+	dnsFragments table
 	// Connexions ouvertes depuis que ce tunnel est monté.
 	ouvertes, quic table
 
@@ -243,9 +246,9 @@ func (t *Tun) entrant(p []byte) bool {
 	h4 := h
 	if !premier {
 		h4 = 0
-		// La suite d'une réponse DNS fragmentée ne porte plus son port : celle
-		// qui vient du DNS du fournisseur est rendue au DNS fixe.
-		dns = p[9] == udp
+		dns = t.dnsFragments.a(gros.Uint16(p[4:]))
+	} else if p[6]&0x20 != 0 { // d'autres suivent
+		t.dnsFragments.met(gros.Uint16(p[4:]), dns)
 	}
 	changer(p, h4, 16, t.ici)
 	if dns && gros.Uint32(p[12:]) == t.dnsLa {
