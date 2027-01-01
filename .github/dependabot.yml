@@ -1,0 +1,44 @@
+# Dependabot propose les mises à jour une fois par mois, à relire, et seulement
+# une semaine après leur parution : une version piégée est en général repérée
+# et retirée avant.
+#
+# À la main, d'un bloc : Tor et Go (outils/natif.sh), wireguard-go (wg/, à la
+# version de l'application WireGuard officielle ; outils/failles.py le
+# surveille), le sous-module katakomba/ et outils/analyse.txt.
+version: 2
+updates:
+  # Figées par empreinte (SHA) : une étiquette « v4 » peut être déplacée par
+  # qui contrôle l'action, pas une empreinte.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+
+  # « all » : aussi les dépendances indirectes.  OpenSSL en est une
+  # (openssl-src) ; sans cela, Dependabot n'en dirait rien.
+  - package-ecosystem: cargo
+    directories:
+      - /pont
+      - /porte
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    allow:
+      - dependency-type: all
+    groups:
+      crates:
+        patterns: ["*"]
+
+  # Android, Kotlin et Compose vont ensemble : une seule proposition.
+  - package-ecosystem: gradle
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    groups:
+      gradle:
+        patterns: ["*"]
