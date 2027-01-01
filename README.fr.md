@@ -80,7 +80,7 @@ L'accueil le dit et mène au réglage.
 | Pont WireGuard → Tor | `pont/` de Katakomba, inchangé (sous-module `katakomba/`), OpenSSL lié dans le binaire |
 | Porte tun → Tor (Tor seul) | `porte/`, Rust, pile TCP [smoltcp](https://github.com/smoltcp-rs/smoltcp) |
 | Tor | binaire Android officiel du Tor Project, somme SHA-256 figée |
-| WireGuard | `wireguard-go` officiel (`com.wireguard.android:tunnel`) |
+| WireGuard | `wg/` : `wireguard-go` officiel, à la version de l'application WireGuard pour Android, compilé ici avec une traduction d'adresses (`wg/traduction`) |
 | Service, écrans | `app/`, Kotlin et Jetpack Compose |
 | QR codes | CameraX et ZXing, sur le téléphone, sans service Google |
 
@@ -105,7 +105,8 @@ que désigne `KATAKOMBA_SIGNATURE`), l'APK est signé avec la clé de débogage.
 
 Mêmes règles que Katakomba : Proton (Stealth), Mullvad (udp-over-tcp), IVPN
 avec les commentaires `# Katakomba-…`. En plus : une adresse `.onion` comme
-`Endpoint`, pour joindre son propre serveur udp-over-tcp.
+`Endpoint`, pour joindre son propre serveur udp-over-tcp. De plusieurs `DNS`, seul
+le premier sert.
 
 ## Blocage hors tunnel
 
@@ -125,12 +126,16 @@ avec les commentaires `# Katakomba-…`. En plus : une adresse `.onion` comme
   permanent » + « Bloquer les connexions sans VPN » protège : à activer. Même
   avec lui, Android laisse sortir des requêtes DNS (mesuré sous Android 16),
   mais ni TCP, ni ping, ni IPv6.
-- Changer pour un serveur **d'une autre adresse** (autre fournisseur ou autre
-  clé), ou activer « Réseau local », oblige à rouvrir le tunnel. Android laisse
-  alors passer le trafic en clair pendant 15 ms environ (83 paquets sur 26 000,
-  6 changements). Avec « blocage total » : aucun. Entre serveurs de même adresse
-  le tunnel n'est pas rouvert : aucun non plus. Le serveur de secours automatique
-  ne rouvre jamais le tunnel sans le blocage total.
+- Changer de serveur, de fournisseur, ou passer d'un VPN à Tor seul ne rouvre
+  jamais le tunnel *(0.6.0)* : Android garde la même interface, et `wg/traduction`
+  met l'adresse et le DNS du fournisseur à la place des siens. Mesuré sous
+  Android 16, sans le blocage total, 12 changements entre deux fournisseurs et
+  Tor seul : 0 paquet en clair sur 30 000 (277 avec la 0.5.5).
+- Les connexions TCP et QUIC ouvertes par le serveur précédent sont fermées au
+  changement : un site ne voit pas la même passer d'une adresse à l'autre. Les
+  autres échanges UDP continuent par le nouveau serveur.
+- Seul le réglage « Réseau local » rouvre encore le tunnel. Android laisse alors
+  passer le trafic en clair pendant 15 ms environ, sauf avec le blocage total.
 - Après l'appui sur « Connecter », Android met 50 ms environ (jusqu'à 260 mesurées
   sur un émulateur chargé) à diriger le trafic vers le tunnel. Une connexion
   ouverte avant peut se terminer en dehors. Attendez « Protégé ».
@@ -140,7 +145,7 @@ avec les commentaires `# Katakomba-…`. En plus : une adresse `.onion` comme
 ```bash
 emulator -avd katakomba &
 outils/banc/serveur.sh /un/dossier/prive   # faux fournisseur derrière un .onion
-outils/fuites.sh                           # deux serveurs de même adresse : Onion et se-got-wg-001 ; capture sur les interfaces physiques
+outils/fuites.sh                           # deux serveurs, Onion et se-got-wg-001 ; capture sur les interfaces physiques
 outils/reseaux.sh 2                        # Wi-Fi ↔ mobile, mode avion
 outils/fuites.sh tor                       # Tor seul ; « Tor » choisi dans l'application
 ```
@@ -150,7 +155,9 @@ y déroule tout seul le parcours complet : première connexion, relais muet,
 processus tués, réseau coupé, import, tuile, redémarrage.
 
 À chaque modification, GitHub relance les tests unitaires, lint, les essais de la
-porte et la construction de l'APK (`.github/workflows/tests.yml`).
+porte et de la traduction d'adresses, et la construction de l'APK
+(`.github/workflows/tests.yml`). `outils/failles.py` y cherche les failles
+connues de Go et de `wireguard-go` qui atteignent vraiment l'application.
 
 La porte s'essaie aussi sur PC, sans émulateur ni root :
 
@@ -167,11 +174,11 @@ d'un vrai fournisseur : un service `.onion` compte six relais au lieu de trois.
 - Peu de vrais téléphones essayés (arm64), en Wi-Fi seulement : Tor seul,
   Mullvad et IVPN à travers Tor sur un Galaxy A10 (LineageOS 24 non officiel,
   Android 17), et un court essai seulement avec Proton.
-- Un seul essai long, sur ce Galaxy A10 : 12 h 45 en veille profonde forcée,
-  téléphone branché, avec IVPN. Aucun redémarrage, et la sortie était celle du
-  VPN aux 26 contrôles, un toutes les 30 minutes : une coupure très brève a pu
-  passer inaperçue. Après des coupures Wi-Fi de 3 à 15 s, le tunnel est revenu
-  en 6 s environ.
+- Deux essais longs, sur ce Galaxy A10 : 12 h 45 avec la 0.5.5, puis 19 h avec
+  le tunnel de la 0.6.0, en veille profonde forcée, téléphone branché, avec IVPN.
+  Aucun redémarrage, et la sortie était celle du VPN à tous les contrôles, un
+  toutes les 30 minutes : une coupure très brève a pu passer inaperçue. Après des
+  coupures Wi-Fi de 3 à 15 s (0.5.5), le tunnel est revenu en 6 s environ.
 - L'usure réelle de la batterie et le passage du Wi-Fi au réseau mobile n'ont
   pas été mesurés.
 - Pas de ponts Tor (obfs4, Snowflake) : inutilisable là où Tor est bloqué.

@@ -81,8 +81,11 @@ says so and links to the setting.
 - If Android kills the app itself, it restarts within about a minute. Until then
   only the system settings “Always-on VPN” and “Block connections without VPN”
   protect you: turn them on.
-- Switching to a server with **another address** (another provider or key), or
-  turning “Local network” on or off, reopens the tunnel: Android lets traffic
+- Switching server, provider, or between a VPN and Tor alone never reopens the
+  tunnel, so nothing gets out during the change (since 0.6.0). Connections opened
+  through the previous server are closed: a site never sees one of them move from
+  one address to another.
+- Only turning “Local network” on or off still reopens it: Android lets traffic
   out for about 15 ms, unless “Block connections without VPN” is on.
 - After you tap Connect, Android needs about 50 ms (up to 260 measured on a busy
   emulator) to steer traffic into the tunnel. A connection opened before that may
@@ -93,10 +96,11 @@ says so and links to the setting.
 - Few real phones tried (arm64), on Wi-Fi only: Tor alone, Mullvad and IVPN
   through Tor on a Galaxy A10 (unofficial LineageOS 24, Android 17), and only a
   short run with Proton.
-- One long run, on that Galaxy A10: 12 h 45 in forced deep sleep, plugged in,
-  with IVPN. No restart, and the exit was the VPN's at all 26 checks, one every
-  30 minutes: a very short cut could have gone unseen. After Wi-Fi cuts of 3 to
-  15 s, the tunnel came back within about 6 s.
+- Two long runs, on that Galaxy A10: 12 h 45 with 0.5.5, then 19 h with the
+  tunnel of 0.6.0, in forced deep sleep, plugged in, with IVPN. No restart, and
+  the exit was the VPN's at every check, one every 30 minutes: a very short cut
+  could have gone unseen. After Wi-Fi cuts of 3 to 15 s (0.5.5), the tunnel came
+  back within about 6 s.
 - Real battery drain and Wi-Fi/mobile switching were not measured.
 - No Tor bridges (obfs4, Snowflake): unusable where Tor is blocked.
 - The log shows the server's address.

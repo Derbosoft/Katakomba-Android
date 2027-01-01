@@ -97,8 +97,8 @@ if [ "$MODE" = tor ]; then
   adb shell pkill debit || true
   fin_capture
 else
-  # Changement de serveur, aller et retour, entre deux serveurs de même adresse.
-  # D'une adresse à l'autre, Android découvre 15 ms sauf « blocage total ».
+  # Changement de serveur, aller et retour.  Le tun ne doit jamais être rouvert,
+  # même entre deux fournisseurs : Android laisserait passer 15 ms en clair.
   toucher 'Servers|Serveurs'; sleep 1
   capture bascule
   adb shell 'su 2000 /data/local/tmp/debit 60 >/dev/null 2>&1 &'

@@ -12,8 +12,9 @@ wireguard-go — https://git.zx2c4.com/wireguard-go
 Copyright (C) 2017-2025 WireGuard LLC. All Rights Reserved.
 "WireGuard" is a registered trademark of Jason A. Donenfeld.
 MIT License (below).
-wireguard-android (tunnel) — https://git.zx2c4.com/wireguard-android
-Copyright © 2017-2025 WireGuard LLC. Apache License 2.0 (below).
+libwg-go, from wireguard-android — https://git.zx2c4.com/wireguard-android
+Copyright © 2017-2022 Jason A. Donenfeld, 2017-2025 WireGuard LLC. Apache License 2.0 (below).
+Modified by Derbo, 2026: address translation, reduced interface.
 
 # Logos: Proton VPN, Mullvad VPN, IVPN
 Copyright (C) 2022 Proton AG — https://proton.me — https://github.com/ProtonVPN/android-app
@@ -51,7 +52,7 @@ The above copyright notice and this permission notice shall be included in all c
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-# Go
+# Go, golang.org/x/crypto, golang.org/x/net, golang.org/x/sys
 Copyright 2009 The Go Authors.
 
 Redistribution and use in source and binary forms, with or without
