@@ -82,9 +82,10 @@ says so and links to the setting.
   only the system settings “Always-on VPN” and “Block connections without VPN”
   protect you: turn them on.
 - Switching server, provider, or between a VPN and Tor alone never reopens the
-  tunnel, so nothing gets out during the change (since 0.6.0). Connections opened
-  through the previous server are closed: a site never sees one of them move from
-  one address to another.
+  tunnel, so nothing gets out during the change (since 0.6.0). TCP and QUIC
+  connections opened through the previous server are closed: a site never sees
+  one of them move from one address to another. Other UDP exchanges carry on
+  through the new server.
 - Only turning “Local network” on or off still reopens it: Android lets traffic
   out for about 15 ms, unless “Block connections without VPN” is on.
 - After you tap Connect, Android needs about 50 ms (up to 260 measured on a busy
